@@ -506,6 +506,9 @@ private struct ProviderQuotaTileView: View {
         if status == .current {
           VStack(spacing: 2) {
             quotaFooter(metrics: footerMetrics, tints: footerTints, provider: usage.provider)
+            if let subscription, let refill = subscriptionRefillDate(for: subscription) {
+              refillDateLine(refill)
+            }
             if showsTokenQuota, metrics.count == 1, let pace = paces.first ?? nil {
               Text(pace.phrase.capitalized)
                 .font(.caption2.weight(.semibold))
@@ -583,6 +586,9 @@ private struct ProviderQuotaTileView: View {
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.7)
+          if status == .current, usage.provider == .venice, let refill = subscriptionRefillDate(for: metric) {
+            refillDateLine(refill)
+          }
           if status == .current, let expiry = expirySummary(for: metric, showsCountdown: false) {
             Text(expiry)
               .font(.caption2)
@@ -695,9 +701,8 @@ private struct ProviderQuotaTileView: View {
       ? (subscriptionBalance(for: metric) ?? "")
       : (metric.usageLine ?? "")
     guard showsCountdown else { return amount }
-    if provider == .venice, let refill = metric.refillAt ?? metric.paceWindow?.end {
-      let seconds = refill.timeIntervalSince(entry.date)
-      return "\(amount) · \(seconds > 0 ? compactCountdown(seconds) : "refill due")"
+    if provider == .venice, let refill = subscriptionRefillDate(for: metric) {
+      return "\(amount) · \(refillCountdown(to: refill))"
     }
     if provider == .venice, metric.resetAt != nil {
       return "\(amount) · \(resetSummary(for: metric))"
@@ -708,6 +713,25 @@ private struct ProviderQuotaTileView: View {
   private func subscriptionMetric(in usage: ProviderUsage) -> UsageMetric? {
     guard usage.provider == .venice else { return nil }
     return usage.metrics.first { $0.isVeniceSubscription && $0.usageLine != nil }
+  }
+
+  private func subscriptionRefillDate(for metric: UsageMetric) -> Date? {
+    guard metric.isVeniceSubscription else { return nil }
+    return metric.refillAt ?? metric.paceWindow?.end
+  }
+
+  private func refillDateLine(_ refill: Date) -> some View {
+    Text(refill.formatted(date: .abbreviated, time: .standard))
+      .font(.caption2.weight(.semibold))
+      .monospacedDigit()
+      .foregroundStyle(.white.opacity(0.72))
+      .lineLimit(1)
+      .minimumScaleFactor(0.75)
+  }
+
+  private func refillCountdown(to refill: Date) -> String {
+    let seconds = refill.timeIntervalSince(entry.date)
+    return seconds > 0 ? compactCountdown(seconds) : "refill due"
   }
 
   private func subscriptionBalance(for metric: UsageMetric) -> String? {
@@ -833,7 +857,9 @@ private struct ProviderQuotaTileView: View {
       let reset = metric.resetAt != nil || metric.resetIn != nil
         ? ", \(resetSummary(for: metric, expanded: true))" : ""
       let expiry = expirySummary(for: metric, expanded: true).map { ", \($0)" } ?? ""
-      let refill = metric.refillAt.map { ", next refill \($0.formatted(date: .abbreviated, time: .shortened))" } ?? ""
+      let refill = subscriptionRefillDate(for: metric).map {
+        ", next refill \($0.formatted(date: .abbreviated, time: .standard)), \(refillCountdown(to: $0))"
+      } ?? ""
       return "\(metric.label), \(quota)\(paceSummary)\(reset)\(expiry)\(refill)"
     }.joined(separator: ". ")
 
@@ -956,7 +982,11 @@ private struct ProviderConcentricRings: View {
               .monospacedDigit()
               .lineLimit(1)
               .minimumScaleFactor(0.65)
-            Text(status.repair == nil ? "Subscription" : "Last known")
+            ViewThatFits(in: .horizontal) {
+              Text(status.repair == nil ? "Subscription" : "Last known")
+                .fixedSize(horizontal: true, vertical: false)
+              Text(status.repair == nil ? "Plan credits" : "Last known")
+            }
               .font(.caption2.weight(.semibold))
               .foregroundStyle(.white.opacity(0.78))
               .lineLimit(1)
