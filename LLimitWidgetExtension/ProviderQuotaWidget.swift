@@ -481,6 +481,7 @@ private struct ProviderQuotaTileView: View {
     let paces = status == .current ? metrics.map { pace(for: $0, in: usage) } : []
     let showsTokenQuota = usage.provider == .longcat
     let subscription = subscriptionMetric(in: usage)
+    let refill = subscription.flatMap { subscriptionRefillDate(for: $0) }
     let footerMetrics = usage.provider == .venice
       ? usage.metrics.filter { $0.id == "daily-diem" || ($0.isVeniceSubscription && ($0.remainingPercent != nil || $0.refillAt != nil)) }
       : metrics
@@ -505,9 +506,10 @@ private struct ProviderQuotaTileView: View {
 
         if status == .current {
           VStack(spacing: 2) {
-            quotaFooter(metrics: footerMetrics, tints: footerTints, provider: usage.provider)
-            if let subscription, let refill = subscriptionRefillDate(for: subscription) {
-              refillDateLine(refill)
+            if let refill {
+              veniceFooter(metrics: footerMetrics, tints: footerTints, refill: refill)
+            } else {
+              quotaFooter(metrics: footerMetrics, tints: footerTints, provider: usage.provider)
             }
             if showsTokenQuota, metrics.count == 1, let pace = paces.first ?? nil {
               Text(pace.phrase.capitalized)
@@ -587,7 +589,7 @@ private struct ProviderQuotaTileView: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
           if status == .current, usage.provider == .venice, let refill = subscriptionRefillDate(for: metric) {
-            refillDateLine(refill)
+            refillCaption(Text(refill.formatted(date: .abbreviated, time: .standard)))
           }
           if status == .current, let expiry = expirySummary(for: metric, showsCountdown: false) {
             Text(expiry)
@@ -720,13 +722,35 @@ private struct ProviderQuotaTileView: View {
     return metric.refillAt ?? metric.paceWindow?.end
   }
 
-  private func refillDateLine(_ refill: Date) -> some View {
-    Text(refill.formatted(date: .abbreviated, time: .standard))
+  private func veniceFooter(metrics: [UsageMetric], tints: [Color], refill: Date) -> some View {
+    let balances = zip(metrics, tints).prefix(2).enumerated().reduce(Text("")) { row, element in
+      let (index, (metric, tint)) = element
+      let marker = Text(Image(systemName: index == 0 ? "circle" : "smallcircle.filled.circle"))
+        .font(.system(size: 7, weight: .bold))
+        .foregroundColor(tint)
+      let separator = index == 0 ? "" : "  ·  "
+      let balance = balanceLine(for: metric, provider: .venice, showsCountdown: false)
+      return Text("\(row)\(separator)\(marker) \(balance)")
+    }
+    let sameYear = Calendar.current.isDate(refill, equalTo: entry.date, toGranularity: .year)
+    let day = sameYear
+      ? refill.formatted(.dateTime.day().month(.abbreviated))
+      : refill.formatted(date: .numeric, time: .omitted)
+    let time = refill.formatted(date: .omitted, time: .standard)
+
+    return VStack(spacing: 2) {
+      refillCaption(balances)
+      refillCaption(Text("\(day) \(time) · \(refillCountdown(to: refill))"))
+    }
+  }
+
+  private func refillCaption(_ caption: Text) -> some View {
+    caption
       .font(.caption2.weight(.semibold))
       .monospacedDigit()
       .foregroundStyle(.white.opacity(0.72))
       .lineLimit(1)
-      .minimumScaleFactor(0.75)
+      .minimumScaleFactor(0.65)
   }
 
   private func refillCountdown(to refill: Date) -> String {
@@ -844,7 +868,7 @@ private struct ProviderQuotaTileView: View {
         quota = "\(percent) remaining"
       } else if let remaining = metric.remainingPercent {
         let percentage = "\(metric.isPercentageEstimated ? "estimated " : "")\(remaining) percent remaining"
-        if usage.provider == .venice, metric.isVeniceSubscription, let amount = metric.usedDisplay {
+        if usage.provider == .venice, let amount = metric.usedDisplay {
           quota = "\(percentage), \(amount) remaining"
         } else {
           quota = percentage
@@ -969,7 +993,7 @@ private struct ProviderConcentricRings: View {
 
         VStack(spacing: 2) {
           Text(name)
-            .font((subscriptionPercent == nil ? Font.subheadline : .caption).weight(.bold))
+            .font(.subheadline.weight(.bold))
             .foregroundStyle(.white)
             .shadow(color: .black.opacity(0.35), radius: 2)
             .lineLimit(subscriptionPercent == nil ? 2 : 1)
@@ -977,21 +1001,13 @@ private struct ProviderConcentricRings: View {
             .multilineTextAlignment(.center)
           if let subscriptionBalance {
             Text(subscriptionPercent.map { "\($0)%" } ?? subscriptionBalance)
-              .font(.headline.weight(.bold))
-              .foregroundStyle(.white)
+              .font(.caption.weight(.semibold))
+              .foregroundStyle(.white.opacity(0.85))
               .monospacedDigit()
               .lineLimit(1)
               .minimumScaleFactor(0.65)
-            ViewThatFits(in: .horizontal) {
-              Text(status.repair == nil ? "Subscription" : "Last known")
-                .fixedSize(horizontal: true, vertical: false)
-              Text(status.repair == nil ? "Plan credits" : "Last known")
-            }
-              .font(.caption2.weight(.semibold))
-              .foregroundStyle(.white.opacity(0.78))
-              .lineLimit(1)
-              .minimumScaleFactor(0.60)
-          } else if status.repair != nil {
+          }
+          if status.repair != nil {
             Text("Last known")
               .font(.caption2)
               .foregroundStyle(.white.opacity(0.82))
