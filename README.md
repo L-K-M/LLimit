@@ -437,7 +437,7 @@ The macOS dashboard and `llimit status` show the share of **input tokens read fr
 
 The [provider source notes](docs/account-cache-sources.md) document billing categories and coverage limits.
 
-To examine one harness run, choose **Settings → General → Harness cache hit rate → Inspect usage file…**, or run `llimit cache path/to/usage.json`. This reads an OpenAI-compatible Chat Completions or Responses result, Anthropic Messages response, Gemini response, Claude Code result JSON, or Codex exec JSONL export on demand. The result belongs to the selected file and is never added to an account's quota or usage history. Compare like workloads and reporting windows when investigating a change in the rate.
+To inspect a harness recording, choose **Settings → General → Harness cache hit rate → Inspect usage file…**, or run `llimit cache path/to/usage.json`. This reads an OpenAI-compatible Chat Completions or Responses result, Anthropic Messages response, Gemini response, Claude Code result JSON, or Codex exec JSONL export on demand. A resumed Codex thread includes earlier turns in its reported totals. The file reading is shown on demand and kept out of account history. Compare like workloads and reporting windows when investigating a change in the rate.
 
 ## How accounts work
 

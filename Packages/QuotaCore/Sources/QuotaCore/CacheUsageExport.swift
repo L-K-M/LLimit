@@ -18,17 +18,33 @@ public enum CacheUsageExport {
       if let record = try? decoder.decode(Record.self, from: data) {
         return try record.rate()
       }
-      var turns = Counts()
-      // Only completed turns carry per-turn counters in codex exec --json.
-      // Ignore its item events, which can contain entire transcripts or repeated tool results.
+      var threadID: String?
+      var latestByThread: [String: Counts] = [:]
+      var unidentified: Counts?
       var start = data.startIndex
       func consume(_ line: Data.SubSequence) throws {
         if line.allSatisfy({ [9, 13, 32].contains($0) }) { return }
         let record = try decoder.decode(Record.self, from: line)
         switch record.type {
+        case "thread.started":
+          guard unidentified == nil, let id = record.thread_id, !id.isEmpty,
+                id == id.trimmingCharacters(in: .whitespacesAndNewlines) else { throw ExportError.unsupported }
+          threadID = id
         case "turn.completed":
-          try turns.add(record.codexCounts())
-        case "thread.started", "turn.started", "turn.failed", "item.started", "item.updated", "item.completed", "error":
+          // Codex serializes ThreadTokenUsage.total here, including earlier usage on resume.
+          // Concatenated exports can start the same thread again.
+          let counts = try record.codexCounts()
+          if let id = threadID {
+            if let previous = latestByThread[id] {
+              guard counts.cached >= previous.cached, counts.input - counts.cached >= previous.input - previous.cached
+              else { throw ExportError.unsupported }
+            }
+            latestByThread[id] = counts
+          } else {
+            guard unidentified == nil else { throw ExportError.unsupported }
+            unidentified = counts
+          }
+        case "turn.started", "turn.failed", "item.started", "item.updated", "item.completed", "error":
           break
         default:
           throw ExportError.unsupported
@@ -39,11 +55,15 @@ public enum CacheUsageExport {
         start = index + 1
       }
       try consume(data[start..<data.endIndex])
-      return try turns.rate(label: "Codex completed turns in export")
+      var total = unidentified ?? Counts()
+      for counts in latestByThread.values { try total.add(counts) }
+      return try total.rate(label: codexLabel)
     } catch {
       throw ExportError.unsupported
     }
   }
+
+  private static let codexLabel = "Codex thread lifetime at export"
 
   private static func readLocalFile(_ url: URL) throws -> Data {
     guard url.isFileURL, url.host == nil || url.host == "" || url.host == "localhost",
@@ -112,6 +132,7 @@ public enum CacheUsageExport {
 
   private struct Record: Decodable {
     let type: String?
+    let thread_id: String?
     let object: String?
     let usage: Usage?
     let usageMetadata: GeminiUsage?
@@ -120,7 +141,7 @@ public enum CacheUsageExport {
     func rate() throws -> CacheHitRate {
       switch type {
       case "turn.completed":
-        return try codexCounts().rate(label: "Codex completed turns in export")
+        return try codexCounts().rate(label: codexLabel)
       case "result":
         if let modelUsage, !modelUsage.isEmpty {
           // Each model's record is cumulative across this Claude Code run.

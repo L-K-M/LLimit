@@ -28,19 +28,38 @@ final class CacheUsageExportTests: XCTestCase {
     XCTAssertThrowsError(try rate(#"{"type":"message","usage":{"cache_read_input_tokens":50,"input_tokens":40}}"#))
   }
 
-  func testCodexCountsOnlyCompletedTurnsAndWeightsByInput() throws {
+  func testCodexUsesLatestCumulativeSnapshotPerThread() throws {
     let transcript = """
     {"type":"thread.started","thread_id":"thread"}
     {"type":"turn.started"}
     {"type":"item.completed","item":{"usage":{"cached_input_tokens":600,"input_tokens":601}}}
-    {"type":"turn.completed","usage":{"input_tokens":100,"cached_input_tokens":90}}
+    {"type":"turn.completed","usage":{"input_tokens":10,"cached_input_tokens":9}}
 
     {"type":"turn.started"}
-    {"type":"turn.completed","usage":{"input_tokens":900,"cached_input_tokens":0}}
+    {"type":"turn.completed","usage":{"input_tokens":100,"cached_input_tokens":9}}
     """
     XCTAssertEqual(try rate(transcript).fraction, 0.09)
+    let secondThreadAndResume = """
+    {"type":"thread.started","thread_id":"other-thread"}
+    {"type":"turn.completed","usage":{"input_tokens":300,"cached_input_tokens":270}}
+    {"type":"thread.started","thread_id":"thread"}
+    {"type":"turn.completed","usage":{"input_tokens":100,"cached_input_tokens":9}}
+    """
+    let combined = try rate(transcript + "\n" + secondThreadAndResume)
+    XCTAssertEqual(combined.fraction, 279.0 / 400.0)
+    XCTAssertTrue(combined.label.contains("thread lifetime"))
+    XCTAssertThrowsError(try rate(transcript + "\n" + #"{"type":"turn.completed","usage":{"input_tokens":120,"cached_input_tokens":3}}"#))
     XCTAssertThrowsError(try rate(transcript + "\n" + #"{"type":"turn.completed","usage":{"input_tokens":10}}"#))
     XCTAssertThrowsError(try rate(#"{"type":"token_count","usage":{"input_tokens":100,"cached_input_tokens":90}}"#))
+  }
+
+  func testCodexAcceptsASingleAnonymousSnapshotAndRejectsAmbiguousBoundaries() throws {
+    let record = #"{"type":"turn.completed","usage":{"input_tokens":10,"cached_input_tokens":9}}"#
+    XCTAssertEqual(try rate(record).fraction, 0.9)
+    XCTAssertEqual(try rate(#"{"type":"turn.started"}"# + "\n" + record).fraction, 0.9)
+    XCTAssertThrowsError(try rate(record + "\n" + record))
+    XCTAssertThrowsError(try rate(record + "\n" + #"{"type":"thread.started","thread_id":"another"}"# + "\n" + record))
+    XCTAssertThrowsError(try rate(#"{"type":"thread.started"}"# + "\n" + record))
   }
 
   func testClaudeCodeFinalTotalsIncludeSubagentsAndAvoidRepeatedCumulativeCounters() throws {
