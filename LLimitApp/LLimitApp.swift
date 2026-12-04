@@ -1905,6 +1905,27 @@ private struct ProviderQuotaCard: View {
         }
       }
 
+      if !usage.cacheHitRates.isEmpty {
+        VStack(alignment: .leading, spacing: 4) {
+          Text("Cache hit rate")
+            .foregroundStyle(DashboardPalette.secondaryText)
+          ForEach(usage.cacheHitRates, id: \.label) { rate in
+            HStack {
+              Text(rate.label)
+              Spacer()
+              Text(rate.displayPercent).monospacedDigit()
+            }
+            .accessibilityElement(children: .combine)
+          }
+        }
+        .font(.caption)
+        .help("Share of input tokens read from the prompt cache.")
+      } else if usage.cacheReportUnavailable {
+        Text("Cache report unavailable")
+          .font(.caption).foregroundStyle(DashboardPalette.secondaryText)
+          .help("Check whether this account has access to its usage report.")
+      }
+
       if let warning = usage.warning, !warning.isEmpty {
         statusLine(warning, systemImage: "exclamationmark.triangle.fill", color: DashboardPalette.warning)
       }

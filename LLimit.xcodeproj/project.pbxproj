@@ -8,11 +8,13 @@
 
 /* Begin PBXBuildFile section */
 		0076043CC71CC09BFF9DE74A /* LLimitQuotaWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B4155FC0F0418AB20A7F600 /* LLimitQuotaWidget.swift */; };
+		08AC1CBE1E8F49BE2F4FE1EA /* MiniMaxLoginSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAE088D238DF4D69128E459 /* MiniMaxLoginSession.swift */; };
 		0C315EBE8E7B7EE820428C83 /* LimitKindColorScheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 648E0F6020C622BD50CCC909 /* LimitKindColorScheme.swift */; };
 		16DDAE3CD533D6B261B1C56E /* MistralLoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39DCE8B64864063F6212FA78 /* MistralLoginView.swift */; };
 		1AFAD72641453061140F7B10 /* DashboardPanelFrame.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A753CFBC1D77A209686799 /* DashboardPanelFrame.swift */; };
 		2D98F2F1CE89C1FB3DFE15BF /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = EE6A1797238B5E85DDF52167 /* SwiftTerm */; };
 		386963A9990480361B221F1C /* SharedConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CA36F027D77628AAB911B4F /* SharedConstants.swift */; };
+		41C0AA0B531F78D92EA9BAD0 /* MiniMaxLoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7792AE7B73CD3786E9736D4 /* MiniMaxLoginView.swift */; };
 		4A4AC618CDAE0C085BE6E421 /* LLimitApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65826397D3D90EF0FE3F1AF8 /* LLimitApp.swift */; };
 		5B83FD563C54965D342D73ED /* BenchmarksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5B4694613A921B3E894CE44 /* BenchmarksView.swift */; };
 		5CC194E5B5A1E41C233A36E2 /* DetectedAccountsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB5284E5ACB2EB1888905F6F /* DetectedAccountsView.swift */; };
@@ -104,6 +106,7 @@
 		A897E15AF265A81FF897739A /* BenchmarkViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchmarkViewModel.swift; sourceTree = "<group>"; };
 		B5B4694613A921B3E894CE44 /* BenchmarksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchmarksView.swift; sourceTree = "<group>"; };
 		B6251414FCBD6C85FD764087 /* StepFunLoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepFunLoginView.swift; sourceTree = "<group>"; };
+		B7792AE7B73CD3786E9736D4 /* MiniMaxLoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniMaxLoginView.swift; sourceTree = "<group>"; };
 		BA51AAA1CD91BD3666042A7A /* MistralLoginSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MistralLoginSession.swift; sourceTree = "<group>"; };
 		BAC7FAA530793232B221A654 /* ClaudeProfileService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeProfileService.swift; sourceTree = "<group>"; };
 		BAC9788EA5B0B26ED62B0E74 /* MiMoLoginSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiMoLoginSession.swift; sourceTree = "<group>"; };
@@ -115,6 +118,7 @@
 		DFF42DCC0209C486D291E987 /* StepFunLoginSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepFunLoginSession.swift; sourceTree = "<group>"; };
 		E8F9C65938E91182773E371E /* ProviderChooserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderChooserView.swift; sourceTree = "<group>"; };
 		E99722E7B145406188DBBCC7 /* QuotaCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = QuotaCore; path = Packages/QuotaCore; sourceTree = SOURCE_ROOT; };
+		EFAE088D238DF4D69128E459 /* MiniMaxLoginSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniMaxLoginSession.swift; sourceTree = "<group>"; };
 		FF27A37B7897F137AAC76BBB /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		FF4C2112EFC5EBB1917B08D7 /* LLimitWidgetExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LLimitWidgetExtension.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -168,6 +172,7 @@
 				CB5284E5ACB2EB1888905F6F /* DetectedAccountsView.swift */,
 				35FD11661D0F2792BCC97F77 /* LongcatLoginView.swift */,
 				72F66A1D7EC7A58D858631EA /* MiMoLoginView.swift */,
+				B7792AE7B73CD3786E9736D4 /* MiniMaxLoginView.swift */,
 				39DCE8B64864063F6212FA78 /* MistralLoginView.swift */,
 				E8F9C65938E91182773E371E /* ProviderChooserView.swift */,
 				660DB1B9EAE3B8BCD47F312A /* SettingsView.swift */,
@@ -233,6 +238,7 @@
 				1374AA9868829A4F97EE0168 /* LocalCredentialScanner.swift */,
 				3A4DBCD4B5402A7E5DC3C2DE /* LongcatLoginSession.swift */,
 				BAC9788EA5B0B26ED62B0E74 /* MiMoLoginSession.swift */,
+				EFAE088D238DF4D69128E459 /* MiniMaxLoginSession.swift */,
 				BA51AAA1CD91BD3666042A7A /* MistralLoginSession.swift */,
 				1A6531661AA95BAFFBECF179 /* QuotaNotifications.swift */,
 				0F5E31A2797200183F69625A /* RefreshService.swift */,
@@ -405,6 +411,8 @@
 				E6306C8A6EE99B706CCA85C7 /* MenuBarPanelGeometry.swift in Sources */,
 				ABD3522DD192E20D0D18A429 /* MiMoLoginSession.swift in Sources */,
 				62237005EA4ADF03CFCB1D82 /* MiMoLoginView.swift in Sources */,
+				08AC1CBE1E8F49BE2F4FE1EA /* MiniMaxLoginSession.swift in Sources */,
+				41C0AA0B531F78D92EA9BAD0 /* MiniMaxLoginView.swift in Sources */,
 				72057F6E92BD839F442AF035 /* MistralLoginSession.swift in Sources */,
 				16DDAE3CD533D6B261B1C56E /* MistralLoginView.swift in Sources */,
 				95FC68B04D4FD8BEFCDC0707 /* ProviderChooserView.swift in Sources */,

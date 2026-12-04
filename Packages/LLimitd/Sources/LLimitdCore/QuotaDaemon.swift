@@ -194,10 +194,11 @@ public final class QuotaDaemon {
     displayName: String? = nil,
     credentials: [String: String] = [:]
   ) throws -> ProviderAccount {
-    var mergedCredentials = Dictionary(uniqueKeysWithValues: provider.credentialFields.map { ($0.key, "") })
+    var mergedCredentials = provider.initialCredentials
     for (key, value) in credentials {
       mergedCredentials[key] = value
     }
+    if provider == .minimax { try Self.validateMiniMaxAnalytics(mergedCredentials) }
     if provider == .venice {
       _ = try VeniceSubscriptionAllowance.parse(mergedCredentials[CredentialField.veniceCreditAllowance])
       _ = try VeniceSubscriptionAllowance.parseRefillDate(mergedCredentials[CredentialField.veniceRefillAt])
@@ -260,6 +261,7 @@ public final class QuotaDaemon {
     }
     if change != .unchanged {
       updated.credentials = try Self.credentials(of: previous, applying: change)
+      if updated.provider == .minimax { try Self.validateMiniMaxAnalytics(updated.credentials) }
       if updated.provider == .venice {
         _ = try VeniceSubscriptionAllowance.parse(updated.credentials[CredentialField.veniceCreditAllowance])
         _ = try VeniceSubscriptionAllowance.parseRefillDate(updated.credentials[CredentialField.veniceRefillAt])
@@ -288,7 +290,10 @@ public final class QuotaDaemon {
       updatedCredentials[CredentialField.veniceRefillAt] = nil
     }
     if updatedCredentials != previousCredentials {
-      guard !CodexAccountProfile.isManaged(previous.credentials) else {
+      let protectedKeys = Set(previousCredentials.keys).union(updatedCredentials.keys).subtracting(CredentialField.cacheAnalyticsFields)
+      guard !CodexAccountProfile.isManaged(previous.credentials) || protectedKeys.allSatisfy({
+        previousCredentials[$0] == updatedCredentials[$0]
+      }) else {
         throw DaemonError.managedCredentials(previous.resolvedDisplayName)
       }
       // Old usage belongs to the old login, including Venice's estimated allowance.
@@ -409,7 +414,7 @@ public final class QuotaDaemon {
 
   public static func editableCredentialKeys(of account: ProviderAccount) -> Set<String> {
     Set(account.provider.credentialFields.map(\.key)).union(account.credentials.keys)
-      .subtracting([CredentialField.mimoBrowserSession, CredentialField.stepFunBrowserSession, CredentialField.stepFunUserID,
+      .subtracting([CredentialField.minimaxAnalyticsExpiresAt, CredentialField.mimoBrowserSession, CredentialField.stepFunBrowserSession, CredentialField.stepFunUserID,
         CredentialField.mistralBrowserSession, CredentialField.mistralUserID, CredentialField.mistralOrganizationID,
         CredentialField.longcatBrowserSession, CredentialField.longcatUserID, CredentialField.longcatSessionOrigin])
   }
@@ -760,6 +765,12 @@ public final class QuotaDaemon {
     return result.reconciled(with: valid).applyingVeniceSubscriptionAllowances(from: valid)
   }
 
+  private static func validateMiniMaxAnalytics(_ credentials: [String: String]) throws {
+    guard credentials.allSatisfy({ MiniMaxCacheSession.validManualValue($0.value, for: $0.key) }) else {
+      throw ProviderClientError(kind: .notConfigured, message: AccountEditRejection.invalidMiniMaxAnalytics.message)
+    }
+  }
+
   private static func stepFunCredentialsForStorage(_ credentials: [String: String]) throws -> [String: String] {
     var normalized = credentials
     let period = try StepFunPaceWindow.parse(credentials[CredentialField.stepFunPaceWindow])
@@ -778,7 +789,7 @@ public final class QuotaDaemon {
     switch change {
     case .unchanged: return account.credentials
     case .replacing(let values):
-      let blank = Dictionary(uniqueKeysWithValues: account.provider.credentialFields.map { ($0.key, "") })
+      let blank = account.provider.initialCredentials
       return blank.merging(account.credentialsForImport(values)) { _, new in new }
     case .merging(let values):
       let editable = editableCredentialKeys(of: account)
@@ -786,8 +797,24 @@ public final class QuotaDaemon {
         throw DaemonError.unknownCredentialKey(unknown, provider: account.provider)
       }
       var result = account.credentials
+      if account.provider == .minimax {
+        if let key = values[CredentialField.minimaxAPIKey], key != result[CredentialField.minimaxAPIKey] {
+          result[CredentialField.minimaxAnalyticsSession] = nil
+          result[CredentialField.minimaxAnalyticsGroupID] = nil
+          result[CredentialField.minimaxAnalyticsExpiresAt] = nil
+        }
+        if let token = values[CredentialField.minimaxAnalyticsSession], token != result[CredentialField.minimaxAnalyticsSession] {
+          result[CredentialField.minimaxAnalyticsExpiresAt] = nil
+        }
+      }
       let tokenKey = CredentialField.anthropicAccessToken
+      if account.provider == .openAI, [CredentialField.openAIAccountID, CredentialField.openAIAccessToken].contains(where: {
+        values[$0] != nil && values[$0] != result[$0]
+      }) {
+        result[CredentialField.openAIAnalyticsAdminKey] = nil
+      }
       if account.provider == .anthropic, let token = values[tokenKey], token != result[tokenKey] {
+        result[CredentialField.anthropicAnalyticsAdminKey] = nil
         result = ClaudeCodeProfile.clearManagedMetadata(from: result)
       }
       if account.provider == .xiaomiMiMo, let cookies = values[CredentialField.mimoSessionCookies],
@@ -797,6 +824,7 @@ public final class QuotaDaemon {
       if account.provider == .mistral, let cookies = values[CredentialField.mistralSessionCookies] {
         let header = cookies.isEmpty ? "" : try MistralSessionCookies(header: cookies).header
         if header != result[CredentialField.mistralSessionCookies] {
+          result[CredentialField.mistralAnalyticsAPIKey] = nil
           result[CredentialField.mistralBrowserSession] = nil
           result[CredentialField.mistralUserID] = nil
           result[CredentialField.mistralOrganizationID] = nil
@@ -845,7 +873,7 @@ public final class QuotaDaemon {
       }
     }
     return provider.credentialFields.contains { field in
-      guard field.isSecret, let value = lhs[field.key], !value.isEmpty else { return false }
+      guard field.isSecret, !CredentialField.cacheAnalyticsFields.contains(field.key), let value = lhs[field.key], !value.isEmpty else { return false }
       return rhs[field.key] == value
     }
   }

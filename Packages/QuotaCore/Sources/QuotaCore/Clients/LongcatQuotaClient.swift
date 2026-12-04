@@ -35,24 +35,7 @@ public struct LongcatQuotaClient: QuotaProviderClient {
   }
 
   public func verifiedConnection(configuration: ProviderRuntimeConfiguration, now: Date) async throws -> LongcatConnection {
-    if let origin = configuration.credentials[CredentialField.longcatSessionOrigin],
-       origin != LongcatSignInPolicy.consoleOrigin.absoluteString { throw Self.reconnect }
-    let header: String
-    if let raw = configuration.credentials[CredentialField.longcatBrowserSession], !raw.isEmpty {
-      let browser = try LongcatBrowserSession(serialized: raw)
-      guard !browser.isExpired(at: now) else { throw Self.reconnect }
-      header = browser.cookieHeader
-    } else {
-      guard let raw = configuration.credentials[CredentialField.longcatSessionCookies], !raw.isEmpty else {
-        throw ProviderClientError(kind: .notConfigured, message: "Connect Longcat or enter its console session cookies.")
-      }
-      // Legacy manual headers carry no domain scope. Require explicit input
-      // and verification for the international origin instead of forwarding them.
-      guard configuration.credentials[CredentialField.longcatSessionOrigin]
-        == LongcatSignInPolicy.consoleOrigin.absoluteString else { throw Self.reconnect }
-      header = try LongcatSessionCookies(header: raw).header
-    }
-
+    let header = try LongcatSessionCookies.verifiedHeader(configuration: configuration, now: now)
     let user: User = try await request("/api/v1/user-current", header: header, now: now)
     guard user.loginStatus == 1, !user.userID.isEmpty, user.userID.utf8.count <= 256,
           user.userID.rangeOfCharacter(from: .whitespacesAndNewlines.union(.controlCharacters)) == nil else {

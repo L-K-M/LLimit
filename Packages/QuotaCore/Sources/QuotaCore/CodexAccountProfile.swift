@@ -139,7 +139,9 @@ public struct CodexAccountProfile: Hashable, Sendable {
     guard !existingIdentities.contains(where: { $0.matches(candidate) }) else {
       throw CodexAccountProfileError.duplicateAccount
     }
-    return credentials(identity: candidate)
+    var result = credentials(identity: candidate)
+    result[CredentialField.openAIAnalyticsAdminKey] = stored?[CredentialField.openAIAnalyticsAdminKey]
+    return result
   }
 
   private static func values(named keys: [String], in objects: [[String: Any]]) throws -> [String] {

@@ -9,6 +9,17 @@ import Musl
 import Darwin
 #endif
 
+// Xcode launches xctest as the process on macOS. SwiftPM on Linux launches
+// the test executable directly. Both place llimit beside the test product.
+var builtCLIExecutableURL: URL {
+  #if os(macOS)
+  let testProduct = Bundle(for: CLIStatusTests.self).bundleURL
+  #else
+  let testProduct = URL(fileURLWithPath: CommandLine.arguments[0])
+  #endif
+  return testProduct.deletingLastPathComponent().appendingPathComponent("llimit")
+}
+
 // Retains PR #66's process boundary proof: rendering cannot reconcile or open settings.
 final class CLIStatusTests: XCTestCase {
   private enum SettingsFixture: CaseIterable {
@@ -80,6 +91,30 @@ final class CLIStatusTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: paths.dataDirectory.path))
       }
     }
+  }
+
+  func testCacheCommandReportsTokenShareAndKeepsInvalidInputPrivate() throws {
+    try prepareSettings(.corrupt)
+    let fixture = directory.appendingPathComponent(credentialSentinel)
+    try Data("""
+    {"object":"response","usage":{"input_tokens":250,"input_tokens_details":{"cached_tokens":247},"output_tokens":800}}
+    """.utf8).write(to: fixture)
+    let good = try runCLI(["cache", fixture.path])
+    XCTAssertEqual(good.code, 0)
+    XCTAssertEqual(good.stdout, "Cache hit rate (Responses API export): 98.8%\n")
+    XCTAssertEqual(good.stderr, "")
+
+    try Data("malformed \(credentialSentinel)".utf8).write(to: fixture)
+    let malformed = try runCLI(["cache", fixture.path])
+    try FileManager.default.removeItem(at: fixture)
+    let missing = try runCLI(["cache", fixture.path])
+    for result in [malformed, missing] {
+      XCTAssertEqual(result.code, 1)
+      XCTAssertEqual(result.stdout, "")
+      XCTAssertTrue(result.stderr.hasPrefix("llimit: "))
+      XCTAssertFalse(result.stderr.contains(credentialSentinel))
+    }
+    XCTAssertFalse(FileManager.default.fileExists(atPath: paths.dataDirectory.path))
   }
 
   func testEveryDisplayCommandNeverOpensSettingsFIFOOrRewritesCache() throws {
@@ -281,12 +316,8 @@ final class CLIStatusTests: XCTestCase {
   }
 
   private func configuredProcess(_ args: [String]) -> Process {
-    var build = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
-    #if os(macOS)
-    build = build.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    #endif
     let process = Process()
-    process.executableURL = build.appendingPathComponent("llimit")
+    process.executableURL = builtCLIExecutableURL
     process.arguments = args
     var environment = ProcessInfo.processInfo.environment
     environment["HOME"] = directory.path

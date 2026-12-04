@@ -260,6 +260,14 @@ Linux:
   Initial zero without a reported allowance remains amount-only; zero after a
   baseline is 0%. An expiry alone does not supply a window duration, pace, or
   reset. Reconnect expired sessions; no automatic renewal is promised.
+  After verifying the user with these credentials, cache analytics sends a read-only
+  `POST /api/pay/quota/metering/token-usage/overview/details` with `startDate`
+  and `endDate` covering seven local calendar days. Sum daily `CacheHitTokens`
+  and `CacheMissTokens` across the `freeTokenPack`, `paidTokenPack` and `paygo`
+  fields. Today and Last 7 days each use cached input divided by total input
+  for that period. Omit periods with zero input.
+  [Console request](https://s3.meituan.net/static-prod01/com.sankuai.friday.longcat.platform/js/index-43dd7041.34a1e70112b38c99c2b4.js)
+  and [daily usage fields](https://s3.meituan.net/static-prod01/com.sankuai.friday.longcat.platform/js/7916.bcbea64d59226b7589c6.js).
   Sources: official platform
   [usage page](https://longcat.ai/platform/usage) and its public bundles
   `index-dec5464e.c43fc0083a5a18d5bebb.js`,
@@ -414,6 +422,34 @@ Linux:
   [`types/api.ts`](https://github.com/MiniMax-AI/cli/blob/38aba5f/src/types/api.ts),
   [`utils/quota.ts`](https://github.com/MiniMax-AI/cli/blob/38aba5f/src/utils/quota.ts),
   [`output/quota-table.ts`](https://github.com/MiniMax-AI/cli/blob/38aba5f/src/output/quota-table.ts).
+  Cache analytics uses a separately linked global console group. The console's
+  OAuth callback runs on `platform.minimax.io`. Its `/auth/logout` handler
+  clears the exact-host, root-path Secure HttpOnly `_token` and also issues an
+  anonymous `HERTZ-SESSION`. macOS accepts only `_token` from its private,
+  nonpersistent sign-in window. Verify it with `GET /backend/group/list`,
+  then query `GET /backend/account/token_plan/usage_overview?period=day`
+  with the selected `X-Group-Id` using the same token alone. Positive
+  `language_model_token` and a valid `cache_hit_percent` provide the UTC-day
+  rate in percentage points. A group with zero usage can connect. The user
+  identifies which group owns the plan key. These requests, cookie acceptance,
+  and group selection are fixture-tested. Interactive sign-in and its resulting
+  authenticated response have not been live-tested.
+  [Console sign-in and request client](https://file.cdn.minimax.io/platform-web-overseas/prod-console-overseas-0.1.40/_next/static/chunks/3808-724759bda31de187.js),
+  [group selection](https://file.cdn.minimax.io/platform-web-overseas/prod-console-overseas-0.1.40/_next/static/chunks/8068-2fd3984b295f8a8d.js),
+  [usage page](https://platform.minimax.io/console/usage), and
+  [the CLI's separate OAuth flow](https://github.com/MiniMax-AI/cli/blob/95de8fee916b1f1ae1d96069b31b9d7be05ed391/src/auth/oauth.ts).
+
+- **Z.ai and Zhipu (BigModel)** use the configured Coding Plan key in
+  `Authorization` on `api.z.ai` and `bigmodel.cn`, respectively. Cache
+  analytics requests `GET /api/monitor/token-usage/usage-detail` or the plan's
+  `credit-usage/usage-detail` route with `type=1`, `usageType=MODEL`, and
+  seven Shanghai calendar days. `summary.cacheHitRate.value` is the provider's
+  fraction for the requested period. The daily `cachedInputTokensUsage` and
+  `uncachedInputTokensUsage` series supply today's weighted rate when available.
+  Positive input credits can establish activity for a reported rate. Compute
+  ratios only from input token counts. Both routes were checked with a global
+  Coding Plan key. The China route and empty periods are fixture-tested.
+  [Official Z.ai and BigModel Coding Plan statistics](https://zcode.z.ai/en/docs/usage-stats).
 
 - **Xiaomi MiMo**: provider `xiaomi-mimo`, secret `mimo.session_cookies`.
   Read-only `GET https://platform.xiaomimimo.com/api/v1/tokenPlan/detail` and
@@ -440,6 +476,12 @@ Linux:
   purchase date supplies only a countdown until the cycle starts. Scheduled plan
   metrics use `Monthly plan credits`. Blank disables it; no credit refill is
   performed.
+  Cache analytics uses the same personal console session for a read-only
+  `POST /api/v1/usage/token-plan/list` with numeric `year`, `month` and
+  `x-timeZone: UTC`. Assemble seven calendar days across the month boundary
+  when necessary. Sum `inputHitToken` and `inputMissToken` by date and
+  model, excluding speech recognition and synthesis. Today and Last 7 days
+  each require a positive input-token count. [Personal usage report](https://platform.xiaomimimo.com/static/752.3071f4e95dc36f0a.chunk.js).
   Sources: official console
   [request/endpoint bundle](https://platform.xiaomimimo.com/static/main.1097440ce549c686.chunk.js)
   and [quota UI bundle](https://platform.xiaomimimo.com/static/279.384318a602760797.chunk.js),

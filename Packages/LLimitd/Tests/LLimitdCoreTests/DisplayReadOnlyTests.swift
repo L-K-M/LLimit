@@ -24,12 +24,8 @@ final class DisplayReadOnlyTests: XCTestCase {
     try settings.write(to: paths.settingsFileURL)
     let attributes = try FileManager.default.attributesOfItem(atPath: paths.snapshotFileURL.path)
 
-    var buildDirectory = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
-    #if os(macOS)
-    buildDirectory = buildDirectory.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    #endif
     let process = Process()
-    process.executableURL = buildDirectory.appendingPathComponent("llimit")
+    process.executableURL = builtCLIExecutableURL
     process.arguments = arguments
     var environment = ProcessInfo.processInfo.environment
     environment["HOME"] = directory.path

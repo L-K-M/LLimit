@@ -3,6 +3,19 @@ import XCTest
 @testable import LLimitdCore
 
 final class StatusRendererTests: XCTestCase {
+  func testCacheMissesAppearInDetailsWithoutAffectingQuotaStatus() throws {
+    var value = snapshot(remaining: [90])
+    value.providers[0].cacheHitRates = [try XCTUnwrap(CacheHitRate(label: "Today", fraction: 0))]
+    let json = StatusRenderer.waybarJSON(snapshot: value, now: now)
+    let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+    XCTAssertEqual(object["percentage"] as? Int, 90)
+    XCTAssertEqual(object["class"] as? String, "ok")
+    XCTAssertTrue((object["tooltip"] as? String)?.contains("Cache hit rate (Today): 0.0%") == true)
+    let accounts = try XCTUnwrap(object["accounts"] as? [[String: Any]])
+    let rates = try XCTUnwrap(accounts.first?["cacheHitRates"] as? [[String: Any]])
+    XCTAssertEqual(rates.first?["fraction"] as? Double, 0)
+  }
+
   private let now = Date(timeIntervalSince1970: 1_700_000_000)
 
   private func snapshot(remaining: [Int], failures: [ProviderFailure] = []) -> QuotaSnapshot {

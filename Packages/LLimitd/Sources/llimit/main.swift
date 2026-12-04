@@ -37,6 +37,7 @@ func printUsage() {
       llimit accounts rename <account-id> <name>
       llimit accounts reimport <account-id> [--from <stable-id>]
       llimit refresh
+      llimit cache <usage.json|session.jsonl>
       llimit status [--json | --compact | --format <template> [--separator <text>]]
                     [--account <id|provider>]… [--worst] [--kind <kind>] [--watch [duration]]
       llimit check [<account-id|provider>] [--min <pct>] [--max-age <duration>] [--kind <kind>]
@@ -183,7 +184,7 @@ func accountsAdd(_ args: [String]) async {
   let interactive = isatty(STDIN_FILENO) == 1
   // Venice subscription settings can be supplied with --set or added later.
   // Keep the existing Venice setup prompt limited to its API key.
-  let unpromptedFields = [CredentialField.veniceCreditAllowance, CredentialField.veniceRefillAt]
+  let unpromptedFields = CredentialField.cacheAnalyticsFields.union([CredentialField.veniceCreditAllowance, CredentialField.veniceRefillAt])
   for field in provider.credentialFields where credentials[field.key] == nil && !unpromptedFields.contains(field.key) {
     if !interactive {
       if field.isRequired {
@@ -205,12 +206,12 @@ func accountsAdd(_ args: [String]) async {
   let account: ProviderAccount
   do {
     if provider == .mistral {
-      if let unknown = credentials.keys.first(where: { $0 != CredentialField.mistralSessionCookies }) {
+      if let unknown = credentials.keys.first(where: { ![CredentialField.mistralSessionCookies, CredentialField.mistralAnalyticsAPIKey].contains($0) }) {
         throw DaemonError.unknownCredentialKey(unknown, provider: provider)
       }
       if let header = credentials[CredentialField.mistralSessionCookies], !header.isEmpty {
-        credentials = try await MistralQuotaClient(httpClient: URLSessionHTTPClient())
-          .verifiedManualCredentials(header: header)
+        let verified = try await MistralQuotaClient(httpClient: URLSessionHTTPClient()).verifiedManualCredentials(header: header)
+        credentials.merge(verified) { _, new in new }
       }
     }
     if provider == .longcat {
@@ -532,6 +533,12 @@ guard let command = arguments.first else {
 switch command {
 case "accounts":
   await runAccounts(Array(arguments.dropFirst()))
+case "cache":
+  guard arguments.count == 2 else { fail("cache needs one local usage file") }
+  do {
+    let rate = try CacheUsageExport.read(url: URL(fileURLWithPath: arguments[1]))
+    print("Cache hit rate (\(rate.label)): \(rate.displayPercent)")
+  } catch { fail(error.localizedDescription) }
 case "refresh":
   await runRefresh()
 case "status":

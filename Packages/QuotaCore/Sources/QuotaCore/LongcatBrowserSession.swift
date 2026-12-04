@@ -31,6 +31,25 @@ public struct LongcatSessionCookies: Sendable {
     secretValues = selected.values.flatMap { [$0, Self.unquoted($0)] }
   }
 
+  static func verifiedHeader(configuration: ProviderRuntimeConfiguration, now: Date) throws -> String {
+    if let origin = configuration.credentials[CredentialField.longcatSessionOrigin],
+       origin != LongcatSignInPolicy.consoleOrigin.absoluteString { throw longcatReconnect }
+    if let raw = configuration.credentials[CredentialField.longcatBrowserSession], !raw.isEmpty {
+      let browser = try LongcatBrowserSession(serialized: raw)
+      guard !browser.isExpired(at: now) else { throw longcatReconnect }
+      return browser.cookieHeader
+    } else {
+      guard let raw = configuration.credentials[CredentialField.longcatSessionCookies], !raw.isEmpty else {
+        throw ProviderClientError(kind: .notConfigured, message: "Connect Longcat or enter its console session cookies.")
+      }
+      // Legacy manual headers carry no domain scope. Require explicit input
+      // and verification for the international origin instead of forwarding them.
+      guard configuration.credentials[CredentialField.longcatSessionOrigin]
+        == LongcatSignInPolicy.consoleOrigin.absoluteString else { throw longcatReconnect }
+      return try LongcatSessionCookies(header: raw).header
+    }
+  }
+
   public static func credentialsForStorage(_ credentials: [String: String]) throws -> [String: String] {
     var normalized = credentials
     if let origin = credentials[CredentialField.longcatSessionOrigin],

@@ -70,6 +70,41 @@ final class MiniMaxQuotaClientTests: XCTestCase {
     XCTAssertFalse(String(decoding: try JSONEncoder().encode(usage), as: UTF8.self).contains(key))
   }
 
+  func testLiveCoordinatorKeepsQuotaWhenCacheGroupIsUnavailable() async throws {
+    let http = MiniMaxHTTP(body: try body([bucket()]))
+    var config = configuration
+    config.credentials[CredentialField.minimaxAnalyticsSession] = "console-fixture"
+    config.credentials[CredentialField.minimaxAnalyticsGroupID] = "12"
+    let snapshot = await QuotaCoordinator.live(httpClient: http).refresh(configurations: [config], now: now)
+    let result = try XCTUnwrap(snapshot.providers.first)
+    XCTAssertTrue(snapshot.failures.isEmpty)
+    XCTAssertTrue(result.cacheHitRates.isEmpty)
+    XCTAssertTrue(result.cacheReportUnavailable)
+    XCTAssertEqual(result.metrics.map(\.remainingPercent), [75, 40])
+    let data = try JSONEncoder().encode(snapshot)
+    XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("console-fixture"))
+    let copy = try JSONDecoder().decode(QuotaSnapshot.self, from: data)
+    XCTAssertTrue(try XCTUnwrap(copy.providers.first).cacheReportUnavailable)
+  }
+
+  func testLegacyUsageAndMissingTrafficNeverProduceCacheHits() throws {
+    let data = Data(#"{"provider":"minimax","title":"MiniMax","metrics":[],"fetchedAt":0}"#.utf8)
+    let usage = try JSONDecoder().decode(ProviderUsage.self, from: data)
+    XCTAssertTrue(usage.cacheHitRates.isEmpty)
+    XCTAssertFalse(usage.cacheReportUnavailable)
+    XCTAssertNil(CacheHitRate(label: "Today", cachedInput: 0, totalInput: 0))
+    XCTAssertEqual(CacheHitRate(label: "Today", cachedInput: 0, totalInput: 50)?.fraction, 0)
+  }
+
+  func testReimportRetainsConsoleOnlyForTheSamePlanKey() {
+    let original = ProviderAccount(provider: .minimax, credentials: [
+      CredentialField.minimaxAPIKey: key, CredentialField.minimaxAnalyticsSession: "console-fixture",
+      CredentialField.minimaxAnalyticsGroupID: "321", CredentialField.minimaxAnalyticsExpiresAt: "1800000000"])
+    XCTAssertEqual(original.credentialsForImport([CredentialField.minimaxAPIKey: key]), original.credentials)
+    let replacement = [CredentialField.minimaxAPIKey: "different-key"]
+    XCTAssertEqual(original.credentialsForImport(replacement), replacement)
+  }
+
   func testUsesPercentagesWithZeroOrContradictoryCounts() async throws {
     var model = bucket()
     model["current_interval_total_count"] = 0

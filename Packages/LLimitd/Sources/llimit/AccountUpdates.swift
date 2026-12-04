@@ -108,10 +108,15 @@ func accountsUpdate(_ args: [String]) async {
     let updated = try daemon.editingSettings {
       guard let latest = daemon.settings.account(withID: id) else { throw DaemonError.unknownAccount(fragment) }
       let pricing = try pricingChange(for: latest)
-      if let verifiedMistralCredentials {
+      if var verifiedMistralCredentials {
         guard daemon.settings.account(withID: id)?.credentials == account.credentials else {
           throw ProviderClientError(kind: .api, message: "The account changed while Mistral was being verified. Try again.")
         }
+        let key = CredentialField.mistralAnalyticsAPIKey
+        if verifiedMistralCredentials[CredentialField.mistralOrganizationID] == latest.credentials[CredentialField.mistralOrganizationID] {
+          verifiedMistralCredentials[key] = latest.credentials[key]
+        }
+        if let value = values[key] { verifiedMistralCredentials[key] = value }
         return try $0.updateAccount(id, displayName: name, credentials: .replacing(with: verifiedMistralCredentials), subscriptionPricing: pricing)
       }
       if let verifiedLongcatCredentials {

@@ -555,6 +555,18 @@ Environment=NTFY_TOPIC=your-unguessable-topic
 Then run `systemctl --user restart llimit.service`. Desktop notifications use
 the session bus address the systemd user manager normally provides.
 
+## Prompt cache hit rates
+
+`llimit status` includes the rate and its scope when the provider supplies cache usage. `llimit status --json` exposes it as `accounts[].cacheHitRates[]` with a `label` and a `fraction` between 0 and 1. A failed report can set `cacheReportUnavailable` while the account continues to show current quota. See the [provider coverage table](../../README.md#prompt-cache-hit-rates).
+
+Most eligible accounts use their existing credentials. To link MiniMax's console report, enter the console group ID and bare session cookie value at the prompts:
+
+```sh
+llimit accounts update <account-id> --set minimax.analytics_group_id --set minimax.analytics_session
+```
+
+For organization reporting, use the same prompted command with `anthropic.analytics_admin_key`, `openai.analytics_admin_key` or `mistral.analytics_api_key`. An OpenAI API organization reading covers API usage billed to that organization. Local session inspection is also available with `llimit cache <usage-file>`.
+
 ## Status bars
 
 `llimit status --json` prints one JSON object (`text`, `tooltip`, `class`,

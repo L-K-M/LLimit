@@ -51,7 +51,7 @@ public struct StepFunQuotaClient: QuotaProviderClient {
       let usage = try StepFunPlanQuotaDecoder.decode(data, configuration: configuration, now: now)
       return applyingManualReset(to: usage, cycle: cycle, paceWindow: paceWindow, now: now)
     }
-    let data = try await fetch("QueryStepPlanRateLimit", configuration: configuration, now: now)
+    let data = try await fetch(.quota, configuration: configuration, now: now)
     let usage = try StepFunQuotaDecoder.decode(data, configuration: configuration, now: now)
     return applyingManualReset(to: usage, cycle: cycle, paceWindow: paceWindow, now: now)
   }
@@ -96,7 +96,7 @@ public struct StepFunQuotaClient: QuotaProviderClient {
   }
 
   public func verifyIdentity(configuration: ProviderRuntimeConfiguration, now: Date = Date()) async throws -> String {
-    let data = try await fetch("UserInfo", configuration: configuration, now: now)
+    let data = try await fetch(.identity, configuration: configuration, now: now)
     guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
           Self.isOKStatus(object["status"]),
           let uid = object["uid"] else { throw Self.invalidIdentity }
@@ -109,8 +109,14 @@ public struct StepFunQuotaClient: QuotaProviderClient {
     return id
   }
 
-  private func fetch(_ procedure: String, configuration: ProviderRuntimeConfiguration, now: Date) async throws -> Data {
-    let endpoint = URL(string: "https://platform.stepfun.ai/api/step.openapi.devcenter.Dashboard/\(procedure)")!
+  enum ConsoleRead: String {
+    case identity = "UserInfo", quota = "QueryStepPlanRateLimit"
+    case planHistory = "QueryStepPlanUsages", routedModels = "QueryRouteModelUsages"
+  }
+
+  func fetch(_ procedure: ConsoleRead, configuration: ProviderRuntimeConfiguration, now: Date,
+             body: Data = Data("{}".utf8)) async throws -> Data {
+    let endpoint = URL(string: "https://platform.stepfun.ai/api/step.openapi.devcenter.Dashboard/\(procedure.rawValue)")!
     let token = configuration.credentials[CredentialField.stepFunSessionToken]?
       .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     let explicitWebID = configuration.credentials[CredentialField.stepFunWebID]?
@@ -136,7 +142,7 @@ public struct StepFunQuotaClient: QuotaProviderClient {
     } else { browser = nil }
     var request = URLRequest(url: endpoint)
     request.httpMethod = "POST"
-    request.httpBody = Data("{}".utf8)
+    request.httpBody = body
     request.httpShouldHandleCookies = false
     request.cachePolicy = .reloadIgnoringLocalCacheData
     if let browser {
@@ -215,7 +221,7 @@ public struct StepFunQuotaClient: QuotaProviderClient {
   private static var invalidIdentity: ProviderClientError {
     ProviderClientError(kind: .auth, message: "StepFun could not verify this account. Connect StepFun to sign in again.")
   }
-  private static func isOKStatus(_ value: Any?) -> Bool {
+  static func isOKStatus(_ value: Any?) -> Bool {
     if let name = value as? String { return name == "CODE_OK" }
     guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return false }
     return number.doubleValue == 1
