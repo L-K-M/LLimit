@@ -60,7 +60,9 @@ public enum StatusRenderer {
     for status in accountStatuses(in: snapshot, now: now) {
       if let usage = status.usage {
         let metrics = usage.metrics.compactMap { metricLine($0, now: now, status: status) }
-        let suffix = metrics.isEmpty ? "" : ": " + metrics.joined(separator: " · ")
+        let cache = usage.cacheHitRates.map { "Cache hit rate (\($0.label)): \($0.displayPercent)" }
+        let details = metrics + cache + (usage.cacheReportUnavailable ? ["Cache report unavailable"] : [])
+        let suffix = details.isEmpty ? "" : ": " + details.joined(separator: " · ")
         let age = relativeAge(usage.fetchedAt, now: now)
         let note = status.isFailed ? " (last known, \(age))" : status.isStale ? " (stale, \(age))" : ""
         lines.append("\(status.name)\(note)\(suffix)")
@@ -172,6 +174,10 @@ public enum StatusRenderer {
       ]
       if let usage = status.usage {
         account["fetchedAt"] = iso8601String(usage.fetchedAt)
+        if usage.cacheReportUnavailable { account["cacheReportUnavailable"] = true }
+        if !usage.cacheHitRates.isEmpty {
+          account["cacheHitRates"] = usage.cacheHitRates.map { ["label": $0.label, "fraction": $0.fraction] as [String: Any] }
+        }
         if let warning = warningText(for: usage) { account["warning"] = warning }
         if headlineIsEstimated(for: usage) { account["estimated"] = true }
       }

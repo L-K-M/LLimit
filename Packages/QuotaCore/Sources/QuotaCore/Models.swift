@@ -21,6 +21,10 @@ public enum QuotaProvider: String, CaseIterable, Codable, Sendable {
   case longcat = "longcat"
   case commandCode = "command-code"
 
+  public var initialCredentials: [String: String] {
+    Dictionary(uniqueKeysWithValues: credentialFields.filter { !CredentialField.cacheAnalyticsFields.contains($0.key) }.map { ($0.key, "") })
+  }
+
   public var displayName: String {
     switch self {
     case .anthropic:
@@ -97,6 +101,12 @@ public extension QuotaProvider {
           key: CredentialField.anthropicAccessToken,
           label: "OAuth access token",
           help: "Auto-detected from Claude Code (Keychain or ~/.claude/.credentials.json)."
+        ),
+        CredentialFieldDescriptor(
+          key: CredentialField.anthropicAnalyticsAdminKey,
+          label: "Claude organization analytics key",
+          isRequired: false,
+          help: "Optional. Reports organization-wide cache usage from the Console Admin or Enterprise analytics key you enter."
         )
       ]
     case .openAI:
@@ -112,6 +122,12 @@ public extension QuotaProvider {
           isSecret: false,
           isRequired: false,
           help: "Optional ChatGPT-Account-Id header for multi-account sessions."
+        ),
+        CredentialFieldDescriptor(
+          key: CredentialField.openAIAnalyticsAdminKey,
+          label: "OpenAI API organization admin key",
+          isRequired: false,
+          help: "Optional. Reports cache usage for the API organization that owns this admin key, separately from ChatGPT quota."
         )
       ]
     case .zhipu:
@@ -249,6 +265,18 @@ public extension QuotaProvider {
           key: CredentialField.minimaxAPIKey,
           label: "M Plan subscription key",
           help: "Use your Subscription Key from the MiniMax API Platform (minimax.io). It reports M Plan quota windows. You can also import it from OpenCode's MiniMax Token Plan connection."
+        ),
+        CredentialFieldDescriptor(
+          key: CredentialField.minimaxAnalyticsSession,
+          label: "MiniMax console session value",
+          isRequired: false,
+          help: "Optional. Enter only the value of the _token authentication cookie from platform.minimax.io for the linked console group."
+        ),
+        CredentialFieldDescriptor(
+          key: CredentialField.minimaxAnalyticsGroupID,
+          label: "MiniMax console group ID",
+          isRequired: false,
+          help: "Optional. Use the numeric X-Group-Id from your Plan Usage request. Cache analytics belong to this linked console group."
         )
       ]
     case .xiaomiMiMo:
@@ -329,6 +357,12 @@ public extension QuotaProvider {
           key: CredentialField.mistralSessionCookies,
           label: "Session cookies",
           help: "On macOS, use Connect Mistral. On Linux, paste the authentication Cookie header from admin.mistral.ai."
+        ),
+        CredentialFieldDescriptor(
+          key: CredentialField.mistralAnalyticsAPIKey,
+          label: "Vibe Enterprise analytics key",
+          isRequired: false,
+          help: "Optional. Reports Vibe Code cache usage across the Enterprise organization that owns this Admin API key."
         )
       ]
     case .longcat:
@@ -520,6 +554,8 @@ public struct ProviderUsage: Codable, Hashable, Identifiable, Sendable {
   public var title: String
   public var subtitle: String?
   public var metrics: [UsageMetric]
+  public var cacheHitRates: [CacheHitRate]
+  public var cacheReportUnavailable = false
   public var maxUsagePercent: Int?
   public var warning: String?
   public var fetchedAt: Date
@@ -530,6 +566,7 @@ public struct ProviderUsage: Codable, Hashable, Identifiable, Sendable {
     title: String,
     subtitle: String? = nil,
     metrics: [UsageMetric],
+    cacheHitRates: [CacheHitRate] = [],
     maxUsagePercent: Int? = nil,
     warning: String? = nil,
     fetchedAt: Date
@@ -539,6 +576,7 @@ public struct ProviderUsage: Codable, Hashable, Identifiable, Sendable {
     self.title = title
     self.subtitle = subtitle
     self.metrics = metrics
+    self.cacheHitRates = cacheHitRates
     self.maxUsagePercent = maxUsagePercent
     self.warning = warning
     self.fetchedAt = fetchedAt
@@ -550,6 +588,8 @@ public struct ProviderUsage: Codable, Hashable, Identifiable, Sendable {
     case title
     case subtitle
     case metrics
+    case cacheHitRates
+    case cacheReportUnavailable
     case maxUsagePercent
     case warning
     case fetchedAt
@@ -562,6 +602,8 @@ public struct ProviderUsage: Codable, Hashable, Identifiable, Sendable {
     title = try container.decode(String.self, forKey: .title)
     subtitle = try container.decodeIfPresent(String.self, forKey: .subtitle)
     metrics = try container.decode([UsageMetric].self, forKey: .metrics)
+    cacheHitRates = (try? container.decode([CacheHitRate].self, forKey: .cacheHitRates)) ?? []
+    cacheReportUnavailable = (try? container.decode(Bool.self, forKey: .cacheReportUnavailable)) ?? false
     maxUsagePercent = try container.decodeIfPresent(Int.self, forKey: .maxUsagePercent)
     warning = try container.decodeIfPresent(String.self, forKey: .warning)
     fetchedAt = try container.decode(Date.self, forKey: .fetchedAt)
@@ -574,6 +616,8 @@ public struct ProviderUsage: Codable, Hashable, Identifiable, Sendable {
     try container.encode(title, forKey: .title)
     try container.encodeIfPresent(subtitle, forKey: .subtitle)
     try container.encode(metrics, forKey: .metrics)
+    if !cacheHitRates.isEmpty { try container.encode(cacheHitRates, forKey: .cacheHitRates) }
+    if cacheReportUnavailable { try container.encode(true, forKey: .cacheReportUnavailable) }
     try container.encodeIfPresent(maxUsagePercent, forKey: .maxUsagePercent)
     try container.encodeIfPresent(warning, forKey: .warning)
     try container.encode(fetchedAt, forKey: .fetchedAt)
@@ -724,6 +768,17 @@ public struct ProviderAccount: Codable, Hashable, Identifiable, Sendable {
       CredentialField.veniceCreditAllowance, CredentialField.veniceRefillAt,
       CredentialField.veniceWebProfile, CredentialField.veniceWebUserID
     ]
+    case .minimax:
+      guard sameCredential(CredentialField.minimaxAPIKey, in: imported) else { return imported }
+      retainedKeys = [CredentialField.minimaxAnalyticsSession, CredentialField.minimaxAnalyticsGroupID, CredentialField.minimaxAnalyticsExpiresAt]
+    case .openAI:
+      guard sameCredential(CredentialField.openAIAccountID, in: imported)
+        || sameCredential(CredentialField.openAIAccessToken, in: imported) else { return imported }
+      retainedKeys = [CredentialField.openAIAnalyticsAdminKey]
+    case .anthropic:
+      guard sameCredential(CredentialField.anthropicOrganizationID, in: imported)
+        || sameCredential(CredentialField.anthropicAccessToken, in: imported) else { return imported }
+      retainedKeys = [CredentialField.anthropicAnalyticsAdminKey]
     case .junie: retainedKeys = [CredentialField.junieCreditAllowance, CredentialField.junieResetAt]
     case .xiaomiMiMo: retainedKeys = [CredentialField.mimoResetAt]
     case .stepFun: retainedKeys = [CredentialField.stepFunResetAt, CredentialField.stepFunPaceWindow]
@@ -735,6 +790,11 @@ public struct ProviderAccount: Codable, Hashable, Identifiable, Sendable {
       result[key] = credentials[key]
     }
     return result
+  }
+
+  private func sameCredential(_ key: String, in other: [String: String]) -> Bool {
+    guard let value = credentials[key], !value.isEmpty else { return false }
+    return value == other[key]
   }
 
   public func redactedCredentials() -> ProviderAccount {

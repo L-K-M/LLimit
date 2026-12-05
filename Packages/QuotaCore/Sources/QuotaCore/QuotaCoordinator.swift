@@ -2,6 +2,7 @@ import Foundation
 
 public struct QuotaCoordinator: Sendable {
   private let clientsByProvider: [QuotaProvider: any QuotaProviderClient]
+  private var cacheAnalytics: ProviderCacheAnalytics?
 
   public init(clients: [any QuotaProviderClient]) {
     self.clientsByProvider = Dictionary(uniqueKeysWithValues: clients.map { ($0.provider, $0) })
@@ -10,7 +11,7 @@ public struct QuotaCoordinator: Sendable {
   public static func live(httpClient: any HTTPClient = URLSessionHTTPClient(),
                           managedOpenAI: (any ManagedOpenAIUsageSource)? = nil,
                           veniceWeb: (any QuotaProviderClient)? = nil) -> QuotaCoordinator {
-    QuotaCoordinator(
+    var coordinator = QuotaCoordinator(
       clients: [
         AnthropicClient(httpClient: httpClient),
         OpenAIClient(httpClient: httpClient, managedSource: managedOpenAI),
@@ -43,6 +44,8 @@ public struct QuotaCoordinator: Sendable {
         CommandCodeQuotaClient(httpClient: httpClient)
       ]
     )
+    coordinator.cacheAnalytics = ProviderCacheAnalytics(httpClient: httpClient)
+    return coordinator
   }
 
   public func refresh(configurations: [ProviderRuntimeConfiguration], now: Date = Date(),
@@ -78,7 +81,20 @@ public struct QuotaCoordinator: Sendable {
         group.addTask {
           do {
             try Task.checkCancellation()
-            let usage = try await client.fetchUsage(configuration: configuration, now: now)
+            var usage = try await client.fetchUsage(configuration: configuration, now: now)
+            if let cacheAnalytics {
+              // A missing analytics permission or empty history must not hide a successful quota refresh.
+              do {
+                usage.cacheHitRates = try await cacheAnalytics.ratesBeforeDeadline(for: configuration, now: now)
+              } catch is CancellationError {
+                throw CancellationError()
+              } catch let error as URLError where error.code == .cancelled {
+                throw error
+              } catch {
+                usage.cacheReportUnavailable = true
+              }
+              try Task.checkCancellation()
+            }
             return RefreshResult(
               accountID: configuration.accountID,
               provider: configuration.provider,

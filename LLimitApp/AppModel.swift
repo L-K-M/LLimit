@@ -75,6 +75,7 @@ final class AppModel: ObservableObject {
   @Published var mimoLogin: MiMoLoginSession?
   @Published var stepFunLogin: StepFunLoginSession?
   @Published var mistralLogin: MistralLoginSession?
+  @Published var miniMaxLogin: MiniMaxLoginSession?
   @Published var longcatLogin: LongcatLoginSession?
   @Published var veniceLogin: VeniceLoginSession?
   @Published private(set) var veniceAccountMessages: [String: String] = [:]
@@ -275,6 +276,7 @@ final class AppModel: ObservableObject {
     codexBusyAccounts.union(mimoLogin.map { [$0.accountID] } ?? [])
       .union(stepFunLogin.map { [$0.accountID] } ?? [])
       .union(mistralLogin.map { [$0.accountID] } ?? [])
+      .union(miniMaxLogin.map { [$0.accountID] } ?? [])
       .union(longcatLogin.map { [$0.accountID] } ?? [])
       .union(veniceLogin.map { [$0.accountID] } ?? [])
   }
@@ -575,7 +577,7 @@ final class AppModel: ObservableObject {
       provider: provider,
       displayName: nextDisplayName(for: provider),
       isEnabled: true,
-      credentials: emptyCredentials(for: provider)
+      credentials: provider.initialCredentials
     )
 
     providerAccounts.append(account)
@@ -595,6 +597,7 @@ final class AppModel: ObservableObject {
     if mimoLogin?.accountID == accountID { dismissMiMoLogin() }
     if stepFunLogin?.accountID == accountID { dismissStepFunLogin() }
     if mistralLogin?.accountID == accountID { dismissMistralLogin() }
+    if miniMaxLogin?.accountID == accountID { dismissMiniMaxLogin() }
     if longcatLogin?.accountID == accountID { dismissLongcatLogin() }
     if veniceLogin?.accountID == accountID { dismissVeniceLogin() }
     var updated = currentSettings()
@@ -1005,6 +1008,56 @@ final class AppModel: ObservableObject {
 
   // MARK: - Independent Codex accounts
 
+  func connectMiniMaxAnalytics(_ accountID: String) {
+    guard !isRefreshing, miniMaxLogin == nil, !configurationLoadFailed,
+          let account = account(withID: accountID), account.provider == .minimax,
+          account.hasRequiredCredentials else { return }
+    signInSkippedAccountIDs.insert(accountID)
+    let revision = credentialEditRevisions[accountID]
+    miniMaxLogin = MiniMaxLoginSession(accountID: accountID,
+      previousGroupID: account.credentials[CredentialField.minimaxAnalyticsGroupID]) { [weak self] attempt, token, group, expiry in
+      try Task.checkCancellation()
+      guard let self, self.miniMaxLogin?.id == attempt, !self.configurationLoadFailed,
+            self.credentialEditRevisions[accountID] == revision else { throw CancellationError() }
+      try self.saveMiniMaxAnalytics(accountID, token: token, groupID: group, expiry: expiry)
+      self.dismissMiniMaxLogin()
+    }
+  }
+
+  func dismissMiniMaxLogin() {
+    guard let session = miniMaxLogin else { return }
+    session.cancel()
+    miniMaxLogin = nil
+    catchUpAfterSignIn(session.accountID)
+  }
+
+  func disconnectMiniMaxAnalytics(_ accountID: String) {
+    guard !isRefreshing, miniMaxLogin == nil, !configurationLoadFailed else { return }
+    do {
+      try saveMiniMaxAnalytics(accountID, token: nil, groupID: nil, expiry: nil)
+      signInSkippedAccountIDs.insert(accountID)
+      catchUpAfterSignIn(accountID)
+    } catch {
+      statusMessage = "Could not disconnect MiniMax analytics. Check LLimit’s storage permissions and try again."
+    }
+  }
+
+  private func saveMiniMaxAnalytics(_ accountID: String, token: String?, groupID: String?, expiry: Date?) throws {
+    guard let index = providerAccounts.firstIndex(where: { $0.id == accountID && $0.provider == .minimax }) else {
+      throw CancellationError()
+    }
+    var settings = currentSettings()
+    settings.accounts[index].credentials[CredentialField.minimaxAnalyticsSession] = token
+    settings.accounts[index].credentials[CredentialField.minimaxAnalyticsGroupID] = groupID
+    settings.accounts[index].credentials[CredentialField.minimaxAnalyticsExpiresAt] = expiry.map { String($0.timeIntervalSince1970) }
+    try invalidateAccountSnapshot(for: accountID)
+    try settingsStore.save(settings)
+    providerAccounts[index].credentials = settings.accounts[index].credentials
+    credentialEditRevisions[accountID] = UUID()
+    reloadAccountStatuses()
+    if syncSettingsToWidgetStore(settings.redactedCredentials()) { reloadWidgetTimelines() }
+  }
+
   func connectLongcatAccount(_ accountID: String) {
     guard !isRefreshing, longcatLogin == nil, !configurationLoadFailed,
           account(withID: accountID)?.provider == .longcat else { return }
@@ -1173,7 +1226,10 @@ final class AppModel: ObservableObject {
     candidate.credentials = try browser.credentials(userID: "", organizationID: "")
     let connection = try await MistralQuotaClient(httpClient: URLSessionHTTPClient())
       .verifiedConnection(configuration: candidate, now: Date())
-    let credentials = try browser.credentials(userID: connection.userID, organizationID: connection.organizationID)
+    var credentials = try browser.credentials(userID: connection.userID, organizationID: connection.organizationID)
+    if original.credentials[CredentialField.mistralOrganizationID] == connection.organizationID {
+      credentials[CredentialField.mistralAnalyticsAPIKey] = original.credentials[CredentialField.mistralAnalyticsAPIKey]
+    }
     try Task.checkCancellation()
     guard !configurationLoadFailed, mistralLogin?.id == attemptID,
           credentialEditRevisions[accountID] == originalRevision,
@@ -1903,17 +1959,21 @@ final class AppModel: ObservableObject {
       if mimoLogin?.accountID == accountID { return .rejected(.signInInProgress) }
       if stepFunLogin?.accountID == accountID { return .rejected(.signInInProgress) }
       if mistralLogin?.accountID == accountID { return .rejected(.signInInProgress) }
+      if miniMaxLogin?.accountID == accountID { return .rejected(.signInInProgress) }
       if longcatLogin?.accountID == accountID { return .rejected(.signInInProgress) }
       if veniceLogin?.accountID == accountID { return .rejected(.signInInProgress) }
       if codexAccountIsBusy(accountID) { return .rejected(.signInInProgress) }
-      // A connection owns every credential of its account, and Settings hides all
-      // manual fields while connected. A draft committed now was typed before the
-      // connection finished and must not undo it. Anthropic has only the token field.
-      if codexAccountIsManaged(accountID) || ClaudeCodeProfile.profile(from: savedAccount.credentials) != nil {
+      // The CLI owns managed login credentials. A separately supplied reporting key
+      // remains editable without changing the identity or contents of the CLI profile.
+      let managed = codexAccountIsManaged(accountID) || ClaudeCodeProfile.profile(from: savedAccount.credentials) != nil
+      if managed && !CredentialField.cacheAnalyticsFields.contains(fieldKey) {
         return .rejected(.managedConnection)
       }
       claudeAccountMessages[accountID] = nil
       claudeCredentialFailures.remove(accountID)
+      if savedAccount.provider == .minimax, !MiniMaxCacheSession.validManualValue(value, for: fieldKey) {
+        return .rejected(.invalidMiniMaxAnalytics)
+      }
       var credentialValue = value
       if fieldKey == manualResetField(for: savedAccount.provider),
          !value.isEmpty, parseQuotaResetDate(value) == nil {
@@ -1925,13 +1985,27 @@ final class AppModel: ObservableObject {
         credentialValue = cookies.header
       }
       let outcome = updateAccount(accountID: accountID) { account in
+        if account.provider == .openAI, [CredentialField.openAIAccountID, CredentialField.openAIAccessToken].contains(fieldKey) {
+          account.credentials[CredentialField.openAIAnalyticsAdminKey] = nil
+        }
         if account.provider == .anthropic && fieldKey == CredentialField.anthropicAccessToken {
+          account.credentials[CredentialField.anthropicAnalyticsAdminKey] = nil
           account.credentials = ClaudeCodeProfile.clearManagedMetadata(from: account.credentials)
+        }
+        if account.provider == .minimax {
+          if fieldKey == CredentialField.minimaxAnalyticsSession {
+            account.credentials[CredentialField.minimaxAnalyticsExpiresAt] = nil
+          } else if fieldKey == CredentialField.minimaxAPIKey {
+            account.credentials[CredentialField.minimaxAnalyticsSession] = nil
+            account.credentials[CredentialField.minimaxAnalyticsGroupID] = nil
+            account.credentials[CredentialField.minimaxAnalyticsExpiresAt] = nil
+          }
         }
         if account.provider == .xiaomiMiMo && fieldKey == CredentialField.mimoSessionCookies {
           account.credentials[CredentialField.mimoBrowserSession] = nil
         }
         if account.provider == .mistral, fieldKey == CredentialField.mistralSessionCookies {
+          account.credentials[CredentialField.mistralAnalyticsAPIKey] = nil
           account.credentials[CredentialField.mistralBrowserSession] = nil
           account.credentials[CredentialField.mistralUserID] = nil
           account.credentials[CredentialField.mistralOrganizationID] = nil
@@ -2603,10 +2677,6 @@ final class AppModel: ObservableObject {
       suffix += 1
     }
     return "\(baseName) \(suffix)"
-  }
-
-  private func emptyCredentials(for provider: QuotaProvider) -> [String: String] {
-    Dictionary(uniqueKeysWithValues: provider.credentialFields.map { ($0.key, "") })
   }
 
   private func runtimeConfigurations() -> [ProviderRuntimeConfiguration] {

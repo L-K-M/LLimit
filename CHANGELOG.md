@@ -2,5 +2,5 @@
 
 ## Unreleased
 
-- No changes recorded yet. Earlier history lives in the commit log and any
-  GitHub releases; future changes will be noted here.
+- Show prompt cache hit rates in the dashboard and CLI for accounts with usage reports.
+  You can also inspect a single API response or supported harness export locally.

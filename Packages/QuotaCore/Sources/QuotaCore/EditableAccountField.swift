@@ -57,6 +57,7 @@ public enum AccountEditOutcome: Equatable, Sendable {
 public enum AccountEditRejection: Equatable, Sendable {
   /// A browser sign-in for this account is still running.
   case signInInProgress
+  case invalidMiniMaxAnalytics
   case invalidMiMoSession
   case invalidResetDate
   case invalidVeniceAllowance
@@ -74,6 +75,8 @@ public enum AccountEditRejection: Equatable, Sendable {
     switch self {
     case .signInInProgress:
       return "Not saved while sign-in is running. Finish or cancel the sign-in, then try again."
+    case .invalidMiniMaxAnalytics:
+      return "Enter only the MiniMax console session cookie value and a numeric console group ID."
     case .invalidMiMoSession:
       return "Not saved. Connect MiMo to sign in, or enter valid console cookies including api-platform_serviceToken and userId."
     case .invalidResetDate:

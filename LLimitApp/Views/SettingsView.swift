@@ -29,6 +29,8 @@ struct SettingsView: View {
   @ObservedObject var model: AppModel
   @ObservedObject var settingsWindow: SettingsWindowController
   @State private var selection: SettingsItem? = .overview
+  @State private var inspectingCacheFile = false
+  @State private var cacheFileResult: String?
   /// Uncommitted text of account name and credential fields. Saving a credential can
   /// clear a Venice account's history, so keystrokes stay here until the field commits:
   /// on Return, focus loss, leaving the field or account, window close, or quit.
@@ -91,6 +93,10 @@ struct SettingsView: View {
       MistralLoginView(session: session, onClose: { model.dismissMistralLogin() })
         .interactiveDismissDisabled()
     }
+    .sheet(item: $model.miniMaxLogin, onDismiss: { model.dismissMiniMaxLogin() }) { session in
+      MiniMaxLoginView(session: session, onClose: { model.dismissMiniMaxLogin() })
+        .interactiveDismissDisabled()
+    }
     .sheet(item: $model.longcatLogin, onDismiss: { model.dismissLongcatLogin() }) { session in
       LongcatLoginView(session: session, onClose: { model.dismissLongcatLogin() })
         .interactiveDismissDisabled()
@@ -137,6 +143,7 @@ struct SettingsView: View {
       model.dismissMiMoLogin()
       model.dismissStepFunLogin()
       model.dismissMistralLogin()
+      model.dismissMiniMaxLogin()
       model.dismissLongcatLogin()
       commitAccountDrafts()
     }
@@ -383,6 +390,29 @@ struct SettingsView: View {
     .task { await model.scanForDetectedCredentialsAutomatically() }
   }
 
+  private func inspectCacheFile() {
+    let panel = NSOpenPanel()
+    panel.title = "Inspect cache usage"
+    panel.prompt = "Inspect"
+    panel.canChooseDirectories = false
+    panel.allowsMultipleSelection = false
+    guard let window = hostWindow.window else { return }
+    panel.beginSheetModal(for: window) { result in
+      guard result == .OK, let url = panel.url else { return }
+      inspectingCacheFile = true
+      cacheFileResult = nil
+      Task { @MainActor in
+        cacheFileResult = await Task.detached(priority: .utility) {
+          do {
+            let rate = try CacheUsageExport.read(url: url)
+            return "\(rate.label) · \(rate.displayPercent)"
+          } catch { return error.localizedDescription }
+        }.value
+        inspectingCacheFile = false
+      }
+    }
+  }
+
   // MARK: - General
 
   private var generalSettingsSection: some View {
@@ -416,6 +446,17 @@ struct SettingsView: View {
 
         settingsRow(title: "Dashboard shortcut") {
           DashboardShortcutPicker(hotkeys: .shared)
+        }
+
+        Divider()
+
+        settingsRow(title: "Harness cache hit rate") {
+          VStack(alignment: .leading, spacing: 6) {
+            Button("Inspect usage file…") { inspectCacheFile() }
+              .disabled(inspectingCacheFile)
+            if let cacheFileResult { Text(cacheFileResult).font(.caption).textSelection(.enabled) }
+          }
+          .help("Read token usage from an API response or harness export on this Mac.")
         }
 
         Divider()
@@ -998,7 +1039,7 @@ struct SettingsView: View {
         }
       }
       ForEach(account.provider.credentialFields) { field in
-        if !excludingFields.contains(field.key) {
+        if !excludingFields.contains(field.key) && !CredentialField.cacheAnalyticsFields.contains(field.key) {
           credentialField(field, accountID: account.id)
         }
       }
@@ -1197,6 +1238,40 @@ struct SettingsView: View {
           }
 
           Divider()
+
+          let analyticsFields = account.provider.credentialFields.filter { CredentialField.cacheAnalyticsFields.contains($0.key) }
+          if !analyticsFields.isEmpty {
+            settingsRow(title: "Cache hit rate") {
+              DisclosureGroup("Analytics connection") {
+                VStack(alignment: .leading, spacing: 12) {
+                  if account.provider == .minimax {
+                    let linkedGroup = account.credentials[CredentialField.minimaxAnalyticsGroupID]
+                    HStack {
+                      Button(linkedGroup?.isEmpty != false ? "Connect MiniMax Console" : "Reconnect MiniMax Console") {
+                        commitAccountDrafts()
+                        model.connectMiniMaxAnalytics(accountID)
+                      }
+                      .disabled(!account.hasRequiredCredentials || model.isRefreshing || autofillingAccountIDs.contains(accountID))
+                      if linkedGroup?.isEmpty == false {
+                        Button("Disconnect") { model.disconnectMiniMaxAnalytics(accountID) }
+                          .disabled(model.isRefreshing)
+                      }
+                    }
+                    if let group = linkedGroup, MiniMaxCacheSession.isValidGroupID(group) {
+                      Text("Linked console group · " + group).font(.caption).foregroundStyle(.secondary)
+                    }
+                    DisclosureGroup("Manual connection") {
+                      ForEach(analyticsFields) { field in credentialField(field, accountID: accountID) }
+                    }
+                  } else {
+                    ForEach(analyticsFields) { field in credentialField(field, accountID: accountID) }
+                  }
+                }
+                .padding(.top, 8)
+              }
+            }
+            Divider()
+          }
 
           settingsRow(title: "Primary color") {
             VStack(alignment: .leading, spacing: 6) {

@@ -196,7 +196,9 @@ public struct ClaudeCodeProfile: Equatable, Sendable {
       $0.accountID == candidateIdentity.accountID && $0.organizationID == candidateIdentity.organizationID
     }) else { throw ClaudeCodeLoginError.duplicateAccount }
 
-    return storedCredentials(token: candidate, identity: candidateIdentity, profileID: profileID)
+    var result = storedCredentials(token: candidate, identity: candidateIdentity, profileID: profileID)
+    result[CredentialField.anthropicAnalyticsAdminKey] = stored?[CredentialField.anthropicAnalyticsAdminKey]
+    return result
   }
 
   public static func readiness(

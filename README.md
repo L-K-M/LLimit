@@ -419,6 +419,26 @@ subscription credits, never to top-up or 5-hour/weekly limits. A past date
 shows the current month window and pace; a future date counts down until the
 cycle starts. No quota refill occurs. The setting survives reimport and reconnect.
 
+## Prompt cache hit rates
+
+The macOS dashboard and `llimit status` show the share of **input tokens read from cache** beside each eligible account. The label identifies the reporting period and, when relevant, the workspace, organization or sample. A measured 0% means all reported input missed the cache. With no input or no usable counters, LLimit omits the percentage.
+
+| Provider | What the rate covers |
+| --- | --- |
+| MiniMax M Plan | Today in the selected console group (UTC). In **Settings → Accounts → MiniMax → Cache hit rate**, choose **Connect MiniMax Console**, sign in and select the group shown on your Plan Usage page. The subscription key covers quota only. |
+| Z.ai and Zhipu | Coding-plan input today and over the last seven days, using the saved plan key. |
+| Xiaomi MiMo and Longcat | Today and the last seven days from the connected console. MiMo uses personal Token Plan usage. Longcat includes free packs, paid packs and pay-as-you-go. |
+| GitHub Copilot | Today's personal AI-credit billing report, using a billing-authorized PAT and username. GitHub supplies the text-token breakdown from December 1, 2026. |
+| OpenCode Go | Today and the last seven days for the workspace, including other providers used in that workspace. Requires usage export access. |
+| Venice | Seven days of token-billed LLM usage with complete billing breakdowns. Requires access to billing analytics. |
+| Cline | Token-weighted sample of reporting calls among the latest 100 personal usage records, within seven days. |
+| StepFun | Routed-model traffic in the previous completed UTC hour, with a personal Step Plan console login and available model details. |
+| Claude, OpenAI and Mistral | Seven completed UTC days from a separately authorized Claude organization, OpenAI API organization or Vibe Enterprise organization. Add the reporting key under the account’s **Cache hit rate → Analytics connection**. |
+
+The [provider source notes](docs/account-cache-sources.md) document billing categories and coverage limits.
+
+To inspect a harness recording, choose **Settings → General → Harness cache hit rate → Inspect usage file…**, or run `llimit cache path/to/usage.json`. This reads an OpenAI-compatible Chat Completions or Responses result, Anthropic Messages response, Gemini response, Claude Code result JSON, or Codex exec JSONL export on demand. A resumed Codex thread includes earlier turns in its reported totals. The file reading is shown on demand and kept out of account history. Compare like workloads and reporting windows when investigating a change in the rate.
+
 ## How accounts work
 
 - **Settings → Accounts** (macOS) / **`llimit accounts …`** (Linux) is where you

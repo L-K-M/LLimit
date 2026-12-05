@@ -1,5 +1,10 @@
 public enum CredentialField {
+  public static let cacheAnalyticsFields: Set<String> = [
+    anthropicAnalyticsAdminKey, openAIAnalyticsAdminKey, mistralAnalyticsAPIKey,
+    minimaxAnalyticsSession, minimaxAnalyticsGroupID
+  ]
   public static let anthropicAccessToken = "anthropic.access_token"
+  public static let anthropicAnalyticsAdminKey = "anthropic.analytics_admin_key"
   public static let anthropicProfileID = "anthropic.profile_id"
   public static let anthropicAccountID = "anthropic.account_id"
   public static let anthropicOrganizationID = "anthropic.organization_id"
@@ -9,6 +14,7 @@ public enum CredentialField {
   public static let anthropicRenewalPending = "anthropic.renewal_pending"
 
   public static let openAIAccessToken = "openai.access_token"
+  public static let openAIAnalyticsAdminKey = "openai.analytics_admin_key"
   public static let openAIAccountID = "openai.account_id"
   public static let openAIRefreshToken = "openai.refresh_token"
   public static let openAICodexProfileID = "openai.codex_profile_id"
@@ -43,6 +49,9 @@ public enum CredentialField {
   public static let commandCodeAPIKey = "commandcode.api_key"
 
   public static let minimaxAPIKey = "minimax.api_key"
+  public static let minimaxAnalyticsSession = "minimax.analytics_session"
+  public static let minimaxAnalyticsExpiresAt = "minimax.analytics_expires_at"
+  public static let minimaxAnalyticsGroupID = "minimax.analytics_group_id"
 
   public static let mimoSessionCookies = "mimo.session_cookies"
   public static let mimoBrowserSession = "mimo.browser_session"
@@ -66,6 +75,7 @@ public enum CredentialField {
   public static let copilotTier = "copilot.tier"
 
   public static let mistralSessionCookies = "mistral.session_cookies"
+  public static let mistralAnalyticsAPIKey = "mistral.analytics_api_key"
   public static let mistralBrowserSession = "mistral.browser_session"
   public static let mistralUserID = "mistral.user_id"
   public static let mistralOrganizationID = "mistral.organization_id"
