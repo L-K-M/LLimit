@@ -31,7 +31,14 @@ public struct LumoQuotaClient: QuotaProviderClient {
     guard response.url == request.url else { throw LumoSession.reconnect }
     switch response.statusCode {
     case 200: break
-    case 300..<400, 401, 403: throw LumoSession.reconnect
+    case 300..<400: throw LumoSession.reconnect
+    case 401:
+      throw ProviderClientError(kind: .auth, message: "Lumo rejected this session (401). Sign in again or reimport Lumo Code.",
+        statusCode: 401)
+    case 403:
+      throw ProviderClientError(kind: .auth,
+        message: "Lumo denied access to the API balance (403). Check that you can view the balance under API in Lumo.",
+        statusCode: 403)
     case 429:
       throw ProviderClientError(kind: .rateLimit, message: "Lumo is rate limiting balance requests. Try again later.",
         statusCode: 429, retryAfter: parseRetryAfter(response.value(forHTTPHeaderField: "Retry-After"), now: now))

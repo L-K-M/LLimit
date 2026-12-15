@@ -93,6 +93,7 @@ final class LumoTests: XCTestCase {
       let failure = try XCTUnwrap(result.failures.first)
       XCTAssertEqual(failure.kind, kind)
       XCTAssertFalse(failure.message.contains("response-secret"))
+      if code == 401 || code == 403 { XCTAssertTrue(failure.message.contains("(\(code))")) }
       if code == 429 { XCTAssertEqual(failure.retryAt, now.addingTimeInterval(90)) }
       XCTAssertEqual(result.mergingStaleUsage(from: prior).providers.first?.metrics, prior.providers.first?.metrics)
       let calls = await http.requests
@@ -107,10 +108,10 @@ final class LumoTests: XCTestCase {
   }
 
   func testOnlySingleScopedUnexpiredAuthCookieIsAccepted() throws {
-    func seed(_ name: String, host: String = "lumo.proton.me", path: String = "/", secure: Bool = true,
-              protected: Bool = true, ttl: Double = 60) -> HTTPCookie {
+    func seed(_ name: String, value: String = "private-token", host: String = "lumo.proton.me",
+              path: String = "/", secure: Bool = true, protected: Bool = true, ttl: Double = 60) -> HTTPCookie {
       var fields: [HTTPCookiePropertyKey: Any] = [
-        .name: name, .value: "private-token", .domain: host, .path: path, .expires: now.addingTimeInterval(ttl)
+        .name: name, .value: value, .domain: host, .path: path, .expires: now.addingTimeInterval(ttl)
       ]
       if secure { fields[.secure] = "TRUE" }
       if protected { fields[HTTPCookiePropertyKey("HttpOnly")] = "TRUE" }
@@ -122,6 +123,28 @@ final class LumoTests: XCTestCase {
     let session = try LumoSession(cookies: excluded + [seed("AUTH-sessionID", path: "/api/")], now: now)
     XCTAssertEqual(session.credentials[CredentialField.lumoSessionCookie], cookie)
     XCTAssertEqual(session.credentials.count, 2)
+
+    let guest = seed("AUTH-guest", value: "guest-token", ttl: 120)
+    let signedIn = seed("AUTH-sessionID")
+    let signedInExpiry = String(try XCTUnwrap(signedIn.expiresDate).timeIntervalSince1970)
+    for orderedCookies in [[guest, signedIn], [signedIn, guest]] {
+      let selected = try LumoSession(cookies: orderedCookies, activeUID: "sessionID", now: now)
+      XCTAssertEqual(selected.credentials, [
+        CredentialField.lumoSessionCookie: cookie,
+        CredentialField.lumoCookieExpiry: signedInExpiry
+      ])
+    }
+    XCTAssertThrowsError(try LumoSession(cookies: [signedIn], activeUID: "anotherUID", now: now))
+    XCTAssertThrowsError(try LumoSession(cookies: [signedIn, seed("AUTH-sessionID", path: "/api")],
+                                         activeUID: "sessionID", now: now))
+    XCTAssertThrowsError(try LumoSession(cookies: [seed("AUTH-sessionID", host: ".proton.me")],
+                                         activeUID: "sessionID", now: now))
+    XCTAssertThrowsError(try LumoSession(cookies: [seed("AUTH-sessionID", path: "/api/ai")],
+                                         activeUID: "sessionID", now: now))
+    XCTAssertThrowsError(try LumoSession(cookies: [seed("AUTH-sessionID", ttl: 0)],
+                                         activeUID: "sessionID", now: now))
+    XCTAssertThrowsError(try LumoSession(cookies: [signedIn], activeUID: "", now: now))
+
     let scoped = try LumoSession(cookies: [seed("AUTH-sessionID", host: ".lumo.proton.me")], now: now)
     XCTAssertEqual(scoped.credentials, session.credentials)
     XCTAssertThrowsError(try LumoSession(credentials: session.credentials, now: now.addingTimeInterval(60)))
