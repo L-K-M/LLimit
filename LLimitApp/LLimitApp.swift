@@ -2035,7 +2035,7 @@ private struct ProviderMark: View {
       return "stairs"
     case .mistral:
       return "terminal.fill"
-    case .longcat:
+    case .longcat, .lumo:
       return "cat.fill"
     case .commandCode:
       return "command"

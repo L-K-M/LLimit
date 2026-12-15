@@ -214,6 +214,13 @@ func accountsAdd(_ args: [String]) async {
         credentials.merge(verified) { _, new in new }
       }
     }
+    if provider == .lumo {
+      if let unknown = credentials.keys.first(where: { $0 != CredentialField.lumoSessionCookie }) {
+        throw DaemonError.unknownCredentialKey(unknown, provider: provider)
+      }
+      credentials = try await LumoQuotaClient(httpClient: URLSessionHTTPClient())
+        .verifiedManualCredentials(cookie: credentials[CredentialField.lumoSessionCookie] ?? "")
+    }
     if provider == .longcat {
       if let unknown = credentials.keys.first(where: { $0 != CredentialField.longcatSessionCookies }) {
         throw DaemonError.unknownCredentialKey(unknown, provider: provider)

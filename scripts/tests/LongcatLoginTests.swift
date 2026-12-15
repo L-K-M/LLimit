@@ -10,8 +10,8 @@ struct LongcatLoginTests {
     _ = NSApplication.shared
     let blank = URL(string: "about:blank")!
     var callbacks = 0
-    let first = LongcatLoginSession(accountID: "first", startURL: blank) { _, _ in callbacks += 1 }
-    let second = LongcatLoginSession(accountID: "second", startURL: blank) { _, _ in callbacks += 1 }
+    let first = BalanceLoginSession(accountID: "first", service: .longcat, startURL: blank) { _, _ in callbacks += 1 }
+    let second = BalanceLoginSession(accountID: "second", service: .longcat, startURL: blank) { _, _ in callbacks += 1 }
     defer { first.cancel(); second.cancel() }
     let firstStore = first.webView.configuration.websiteDataStore
     let secondStore = second.webView.configuration.websiteDataStore
@@ -34,9 +34,10 @@ struct LongcatLoginTests {
 
     var connected: (UUID, LongcatBrowserSession)?
     var connectionCallbacks = 0
-    let signedIn = LongcatLoginSession(accountID: "signed-in", startURL: blank) { attemptID, session in
+    let signedIn = BalanceLoginSession(accountID: "signed-in", service: .longcat, startURL: blank) { attemptID, session in
       connectionCallbacks += 1
-      connected = (attemptID, session)
+      guard case .longcat(let browser) = session else { preconditionFailure() }
+      connected = (attemptID, browser)
     }
     defer { signedIn.cancel() }
     seed([
@@ -70,7 +71,7 @@ struct LongcatLoginTests {
 
     // Passport is navigable during sign-in but cannot be adopted as an API Platform login.
     var wrongOriginCallbacks = 0
-    let wrongOrigin = LongcatLoginSession(accountID: "wrong-origin", startURL: blank) { _, _ in
+    let wrongOrigin = BalanceLoginSession(accountID: "wrong-origin", service: .longcat, startURL: blank) { _, _ in
       wrongOriginCallbacks += 1
     }
     defer { wrongOrigin.cancel() }
@@ -84,7 +85,7 @@ struct LongcatLoginTests {
 
     // A rendered Platform origin alone is insufficient without protected authentication.
     var missingCookieCallbacks = 0
-    let missingCookie = LongcatLoginSession(accountID: "missing-cookie", startURL: blank) { _, _ in
+    let missingCookie = BalanceLoginSession(accountID: "missing-cookie", service: .longcat, startURL: blank) { _, _ in
       missingCookieCallbacks += 1
     }
     defer { missingCookie.cancel() }
@@ -97,7 +98,7 @@ struct LongcatLoginTests {
 
     // Cancellation before cookie enumeration finishes cannot invoke verification.
     var cancelledCallbacks = 0
-    let cancelled = LongcatLoginSession(accountID: "cancelled", startURL: blank) { _, _ in
+    let cancelled = BalanceLoginSession(accountID: "cancelled", service: .longcat, startURL: blank) { _, _ in
       cancelledCallbacks += 1
     }
     defer { cancelled.cancel() }
@@ -113,7 +114,7 @@ struct LongcatLoginTests {
     var asyncCallbacks = 0
     var saved = false
     var finished = false
-    let asyncCancelled = LongcatLoginSession(accountID: "async-cancelled", startURL: blank) { _, _ in
+    let asyncCancelled = BalanceLoginSession(accountID: "async-cancelled", service: .longcat, startURL: blank) { _, _ in
       asyncCallbacks += 1
       defer { finished = true }
       try await Task.sleep(for: .seconds(2))
@@ -132,7 +133,7 @@ struct LongcatLoginTests {
     precondition(asyncCallbacks == 1 && !saved)
 
     var rejectedCallbacks = 0
-    let rejected = LongcatLoginSession(accountID: "rejected", startURL: blank) { _, _ in
+    let rejected = BalanceLoginSession(accountID: "rejected", service: .longcat, startURL: blank) { _, _ in
       rejectedCallbacks += 1
       throw ProviderClientError(kind: .auth, message: "Longcat requires a new sign-in.")
     }
@@ -144,7 +145,26 @@ struct LongcatLoginTests {
     precondition(rejectedCallbacks == 1 && rejected.message == "Longcat requires a new sign-in.")
     precondition(!rejected.message.contains("rejected-session"))
 
-    print("Longcat WebKit isolation, cookie capture, origin, verification, and cancellation checks passed")
+    var lumoCredentials: [String: String]?
+    let lumo = BalanceLoginSession(accountID: "lumo", service: .lumo, startURL: blank) { _, login in
+      guard case .lumo(let session) = login else { preconditionFailure() }
+      lumoCredentials = session.credentials
+    }
+    defer { lumo.cancel() }
+    let store = lumo.webView.configuration.websiteDataStore
+    precondition(!store.isPersistent && store !== firstStore)
+    seed([cookie("AUTH-fixture", "session-value", domain: "lumo.proton.me", path: "/api/"),
+          cookie("REFRESH-fixture", "excluded", domain: "lumo.proton.me"),
+          cookie("AUTH-sso", "excluded", domain: "account.proton.me")], in: lumo)
+    loadFixture(in: lumo, origin: URL(string: "https://account.proton.me/")!)
+    lumo.connect()
+    precondition(!lumo.isConnecting && lumoCredentials == nil)
+    loadFixture(in: lumo, origin: URL(string: "https://lumo.proton.me/")!)
+    lumo.connect()
+    wait(until: { !lumo.isConnecting })
+    precondition(lumoCredentials == [CredentialField.lumoSessionCookie: "AUTH-fixture=session-value"])
+
+    print("Longcat and Lumo WebKit isolation, cookie capture, origin, verification, and cancellation checks passed")
   }
 
   private static func cookie(_ name: String, _ value: String, domain: String = ".longcat.ai",
@@ -157,7 +177,7 @@ struct LongcatLoginTests {
     return HTTPCookie(properties: properties)!
   }
 
-  @MainActor private static func seed(_ cookies: [HTTPCookie], in session: LongcatLoginSession) {
+  @MainActor private static func seed(_ cookies: [HTTPCookie], in session: BalanceLoginSession) {
     for cookie in cookies {
       var stored = false
       session.webView.configuration.websiteDataStore.httpCookieStore.setCookie(cookie) { stored = true }
@@ -165,7 +185,7 @@ struct LongcatLoginTests {
     }
   }
 
-  @MainActor private static func loadFixture(in session: LongcatLoginSession,
+  @MainActor private static func loadFixture(in session: BalanceLoginSession,
                                              origin: URL = LongcatSignInPolicy.startURL) {
     session.webView.loadHTMLString("<html><body>Offline token balance fixture</body></html>", baseURL: origin)
     wait(until: { session.webView.url == origin && !session.webView.isLoading })

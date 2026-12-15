@@ -36,7 +36,7 @@ public func defaultRingMetrics(for usage: ProviderUsage) -> [UsageMetric] {
     // duration-named types, so a re-ordered `limits[]` cannot repoint the
     // ring at a different window.
     preferredIDs = ["five_hour", "weekly", "monthly"]
-  case .junie:
+  case .junie, .lumo:
     preferredIDs = ["credit-balance"]
   case .xiaomiMiMo:
     // Client returns deterministic plan bucket order (ordinary quota then

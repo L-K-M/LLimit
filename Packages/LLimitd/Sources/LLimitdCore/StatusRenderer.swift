@@ -331,6 +331,7 @@ public enum StatusRenderer {
     if let remaining = metric.remainingPercent {
       text = "\(label) \(metric.isPercentageEstimated ? "≈" : "")\(remaining)% left"
       if metric.isPercentageEstimated { text += " (estimated)" }
+      if status.key.provider == .lumo, let line = amountText(metric) { text += " · " + line }
     } else if let line = amountText(metric) { text = "\(label) \(line)" }
     else if metric.resetCountdown(at: now) == "reset" { return "\(label) reset since the last successful refresh" }
     else { return nil }

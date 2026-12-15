@@ -99,10 +99,14 @@ func accountsUpdate(_ args: [String]) async {
       verifiedMistralCredentials = try await MistralQuotaClient(httpClient: URLSessionHTTPClient())
         .verifiedManualCredentials(header: header)
     }
-    var verifiedLongcatCredentials: [String: String]?
+    var verifiedBalanceCredentials: [String: String]?
+    if account.provider == .lumo, let cookie = values[CredentialField.lumoSessionCookie] {
+      verifiedBalanceCredentials = try await LumoQuotaClient(httpClient: URLSessionHTTPClient())
+        .verifiedManualCredentials(cookie: cookie)
+    }
     if account.provider == .longcat, let header = values[CredentialField.longcatSessionCookies],
        !header.isEmpty {
-      verifiedLongcatCredentials = try await LongcatQuotaClient(httpClient: URLSessionHTTPClient())
+      verifiedBalanceCredentials = try await LongcatQuotaClient(httpClient: URLSessionHTTPClient())
         .verifiedManualCredentials(header: header)
     }
     let updated = try daemon.editingSettings {
@@ -119,11 +123,11 @@ func accountsUpdate(_ args: [String]) async {
         if let value = values[key] { verifiedMistralCredentials[key] = value }
         return try $0.updateAccount(id, displayName: name, credentials: .replacing(with: verifiedMistralCredentials), subscriptionPricing: pricing)
       }
-      if let verifiedLongcatCredentials {
+      if let verifiedBalanceCredentials {
         guard daemon.settings.account(withID: id)?.credentials == account.credentials else {
-          throw ProviderClientError(kind: .api, message: "The account changed while Longcat was being verified. Try again.")
+          throw ProviderClientError(kind: .api, message: "The account changed while \(account.provider.displayName) was being verified. Try again.")
         }
-        return try $0.updateAccount(id, displayName: name, credentials: .replacing(with: verifiedLongcatCredentials), subscriptionPricing: pricing)
+        return try $0.updateAccount(id, displayName: name, credentials: .replacing(with: verifiedBalanceCredentials), subscriptionPricing: pricing)
       }
       return try $0.updateAccount(id, displayName: name, credentials: values.isEmpty ? .unchanged : .merging(values), subscriptionPricing: pricing)
     }

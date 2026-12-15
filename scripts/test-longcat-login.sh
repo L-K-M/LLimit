@@ -30,7 +30,7 @@ fi
 products="$build_dir/Build/Products/Debug"
 xcrun swiftc -parse-as-library -swift-version 5 \
   -target "$(uname -m)-apple-macos14.0" -I "$products" \
-  "$repo_root/LLimitApp/Services/LongcatLoginSession.swift" \
+  "$repo_root/LLimitApp/Services/BalanceLoginSession.swift" \
   "$repo_root/scripts/tests/LongcatLoginTests.swift" "$products/QuotaCore.o" \
   -framework AppKit -framework WebKit -o "$build_dir/longcat-login-tests"
 "$build_dir/longcat-login-tests"

@@ -52,6 +52,7 @@ public struct CredentialDiscovery: Sendable {
   private let xdgDataHome: String?
   /// XDG config dir, when set — Muse Code honors it for auth.json.
   private let xdgConfigHome: String?
+  private let lumoHome: String?
   private let junieHome: String?
   private let junieAPIKey: String?
   private let stepCodeAuthPath: String?
@@ -67,6 +68,7 @@ public struct CredentialDiscovery: Sendable {
     self.fileManager = fileManager
     self.xdgDataHome = environment["XDG_DATA_HOME"]
     self.xdgConfigHome = environment["XDG_CONFIG_HOME"]
+    self.lumoHome = environment["LUMO_HOME"]
     self.junieHome = environment["JUNIE_HOME"]
     self.junieAPIKey = environment["JUNIE_API_KEY"]
     self.stepCodeAuthPath = environment["STEPCODE_AUTH_PATH"]
@@ -98,6 +100,7 @@ public struct CredentialDiscovery: Sendable {
 
     candidates += scanDevin(diagnostics: &diagnostics)
     candidates += scanMuse(diagnostics: &diagnostics)
+    candidates += scanLumoCode(diagnostics: &diagnostics)
     candidates += scanJunie(diagnostics: &diagnostics)
     candidates += scanStepCode(diagnostics: &diagnostics)
 
@@ -105,6 +108,32 @@ public struct CredentialDiscovery: Sendable {
   }
 
   // MARK: - Sources
+
+  /// File-backed Lumo Code logins only. The machine API key, refresh token
+  /// and conversation encryption key never become LLimit credentials.
+  private func scanLumoCode(diagnostics: inout [String]) -> [DiscoveredCredential] {
+    let locations: [URL]
+    if let lumoHome {
+      guard lumoHome.hasPrefix("/") else { return [] }
+      locations = [URL(fileURLWithPath: lumoHome, isDirectory: true)]
+    } else {
+      locations = homeDirectories.map { path($0, ".lumo") }
+    }
+    for base in locations {
+      guard let account = readJSON(at: path(base, "account.json"), label: "Lumo Code", diagnostics: &diagnostics),
+            account["store"] as? String == "file",
+            account["api_url"] as? String == "https://lumo.proton.me/api",
+            let client = account["client_id"] as? String,
+            let payload = readJSON(at: path(base, "credentials.json"), label: "Lumo Code", diagnostics: &diagnostics),
+            let tokens = payload["tokens"] as? [String: Any],
+            let uid = tokens["uid"] as? String, let token = tokens["access_token"] as? String,
+            let session = try? LumoSession(uid: uid, token: token, cliClient: client) else { continue }
+      diagnostics.append("Lumo Code: found a saved session")
+      return [DiscoveredCredential(stableID: "lumo:cli", provider: .lumo, suggestedName: "Lumo",
+        sourceLabel: "Lumo Code (file login)", credentials: session.credentials)]
+    }
+    return []
+  }
 
   /// The production CLI login stores its permanent Command Code API key at
   /// ~/.commandcode/auth.json. Other provider sessions in that file stay with

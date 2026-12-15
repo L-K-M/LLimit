@@ -2,11 +2,11 @@ import Foundation
 
 /// Each observed increase starts a new 100% baseline, even below an older peak.
 /// The credential-bound baseline lives in the snapshot so it survives restarts.
-enum LongcatQuotaEstimate {
+enum BalanceQuotaEstimate {
   static func applying(to usage: ProviderUsage, previous: ProviderUsage?) -> ProviderUsage {
-    guard usage.provider == .longcat else { return usage }
+    guard usage.provider == .longcat || usage.provider == .lumo else { return usage }
     let prior = previous.flatMap { candidate -> ProviderUsage? in
-      candidate.provider == .longcat && candidate.accountID == usage.accountID ? candidate : nil
+      candidate.provider == usage.provider && candidate.accountID == usage.accountID ? candidate : nil
     }
     // SnapshotStore retains whole seconds; a poll in that same second can
     // still be newer. Strictly older responses retain the original timestamp.
@@ -34,7 +34,8 @@ enum LongcatQuotaEstimate {
       estimated.estimatedTotal = total
       estimated.remainingPercent = Int((min(amount / total, 1) * 100).rounded())
       let baseline = String(format: "%.6g", locale: Locale(identifier: "en_US_POSIX"), total)
-      let explanation = "Estimated from a token baseline of \(baseline). Every observed increase sets a new 100% baseline."
+      let unit = usage.provider == .lumo ? "credit" : "token"
+      let explanation = "Estimated from a \(unit) baseline of \(baseline). Every observed increase sets a new 100% baseline."
       estimated.detail = [metric.detail, explanation].compactMap { $0 }.joined(separator: " · ")
       return estimated
     }

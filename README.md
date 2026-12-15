@@ -193,6 +193,7 @@ MiMo, use their existing connection flows.
 | **JetBrains Junie** | Junie API key | `JUNIE_API_KEY`, Junie fallback file (`~/.junie/secure_credentials.json`) |
 | **MiniMax M Plan** | Global (`minimax.io`) Subscription Key | OpenCode (`minimax-coding-plan` in `auth.json`) |
 | **Mistral** | Shared monthly Studio, API, and Vibe Code allowance | Connect Mistral on macOS; manual Admin session on Linux |
+| **Lumo** (Proton) | API dashboard session | Connect Lumo on macOS, file-backed Lumo Code login or manual session on Linux |
 | **Longcat** | Remaining token allowance and pack expiry; observed baseline fallback | Connect Longcat on macOS; manual platform session on Linux |
 | **Xiaomi MiMo** | Personal Token Plan console session | Connect MiMo on macOS; manual console cookies on Linux |
 | **StepFun** | Global Step Plan API key or console session | Step Code (`~/.stepcode/auth.json`), Connect StepFun on macOS; manual console token on Linux |
@@ -303,6 +304,20 @@ grants and third-party provider keys are not imported. macOS Junie usually store
 its login in Keychain; generate and enter a Junie API key when the scan finds no
 key. Imported accounts work without Junie installed, and a revoked or expired
 key needs an explicit replacement or fresh import.
+
+For **Lumo**, choose **Settings → Add Account → Lumo → Connect Account**.
+Sign in to Proton in the separate window using an account that can see the
+[Lumo API balance](https://lumo.proton.me/docs/api#api-usage), then choose
+**Connect Account**. LLimit checks the balance before saving your Lumo session
+cookie locally. Reconnect when the session expires. You can also import a
+file-backed Lumo Code login. LLimit leaves the Lumo Code Keychain untouched.
+
+The balance covers the API credits shared by Lumo Code and other apps using
+Lumo. The [public API reference](https://developer.proton.me/lumo-api/reference)
+provides no balance query for model API keys. Refreshing uses the dashboard
+and sends no prompts. The ring shows an estimate relative to the first
+positive balance or the most recent increase. LLimit shows the credit amount
+without inferring a monthly cap or reset. Chat limits are separate.
 
 For Longcat, choose **Settings → Add Account → Longcat → Connect Account**.
 Sign in to the [international API Platform](https://longcat.ai/platform/usage)
@@ -427,6 +442,7 @@ The macOS dashboard and `llimit status` show the share of **input tokens read fr
 | --- | --- |
 | MiniMax M Plan | Today in the selected console group (UTC). In **Settings → Accounts → MiniMax → Cache hit rate**, choose **Connect MiniMax Console**, sign in and select the group shown on your Plan Usage page. The subscription key covers quota only. |
 | Z.ai and Zhipu | Coding-plan input today and over the last seven days, using the saved plan key. |
+| Lumo | Personal API input today and over the last seven UTC days. Excludes chat and other team members. |
 | Xiaomi MiMo and Longcat | Today and the last seven days from the connected console. MiMo uses personal Token Plan usage. Longcat includes free packs, paid packs and pay-as-you-go. |
 | GitHub Copilot | Today's personal AI-credit billing report, using a billing-authorized PAT and username. GitHub supplies the text-token breakdown from December 1, 2026. |
 | OpenCode Go | Today and the last seven days for the workspace, including other providers used in that workspace. Requires usage export access. |

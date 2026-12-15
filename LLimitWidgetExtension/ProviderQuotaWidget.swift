@@ -776,7 +776,7 @@ private struct ProviderQuotaTileView: View {
         case .longcat:
           [stacked ? tokenPercentage(metric) : nil, expirySummary(for: metric, showsCountdown: !stacked)]
             .compactMap { $0 }.joined(separator: " ")
-        case .venice:
+        case .venice, .lumo:
           balanceLine(for: metric, provider: provider)
         default:
           resetSummary(for: metric)
@@ -868,7 +868,7 @@ private struct ProviderQuotaTileView: View {
         quota = "\(percent) remaining"
       } else if let remaining = metric.remainingPercent {
         let percentage = "\(metric.isPercentageEstimated ? "estimated " : "")\(remaining) percent remaining"
-        if usage.provider == .venice, let amount = metric.usedDisplay {
+        if [.venice, .lumo].contains(usage.provider), let amount = metric.usedDisplay {
           quota = "\(percentage), \(amount) remaining"
         } else {
           quota = percentage
@@ -1191,6 +1191,8 @@ private struct ProviderTileBackground: View {
       return [Color(red: 0.45, green: 0.45, blue: 0.50), Color(red: 0.22, green: 0.22, blue: 0.28)]
     case .commandCode:
       return [Color(red: 0.35, green: 0.36, blue: 0.39), Color(red: 0.13, green: 0.14, blue: 0.16)]
+    case .lumo:
+      return [Color(red: 0.52, green: 0.27, blue: 0.55), Color(red: 0.24, green: 0.13, blue: 0.30)]
     case nil:
       return [Color(red: 0.32, green: 0.39, blue: 0.52), Color(red: 0.16, green: 0.2, blue: 0.29)]
     }

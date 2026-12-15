@@ -198,6 +198,7 @@ public final class QuotaDaemon {
     for (key, value) in credentials {
       mergedCredentials[key] = value
     }
+    if provider == .lumo { mergedCredentials = try LumoSession(credentials: mergedCredentials).credentials }
     if provider == .minimax { try Self.validateMiniMaxAnalytics(mergedCredentials) }
     if provider == .venice {
       _ = try VeniceSubscriptionAllowance.parse(mergedCredentials[CredentialField.veniceCreditAllowance])
@@ -261,6 +262,7 @@ public final class QuotaDaemon {
     }
     if change != .unchanged {
       updated.credentials = try Self.credentials(of: previous, applying: change)
+      if updated.provider == .lumo { updated.credentials = try LumoSession(credentials: updated.credentials).credentials }
       if updated.provider == .minimax { try Self.validateMiniMaxAnalytics(updated.credentials) }
       if updated.provider == .venice {
         _ = try VeniceSubscriptionAllowance.parse(updated.credentials[CredentialField.veniceCreditAllowance])
@@ -328,7 +330,8 @@ public final class QuotaDaemon {
         && (previous.credentials[CredentialField.longcatUserID]?.isEmpty != false
           || previous.credentials[CredentialField.longcatUserID] != updated.credentials[CredentialField.longcatUserID]
           || previous.credentials[CredentialField.longcatSessionOrigin] != updated.credentials[CredentialField.longcatSessionOrigin])
-      if junieAllowanceChanged || mimoIdentityChanged || stepFunIdentityChanged || mistralIdentityChanged || longcatIdentityChanged {
+      if previous.provider == .lumo || junieAllowanceChanged || mimoIdentityChanged
+        || stepFunIdentityChanged || mistralIdentityChanged || longcatIdentityChanged {
         // Different accounts or allowances must not share history.
         try historyStore.remove(accountIDs: [accountID])
       }
@@ -413,7 +416,8 @@ public final class QuotaDaemon {
   }
 
   public static func editableCredentialKeys(of account: ProviderAccount) -> Set<String> {
-    Set(account.provider.credentialFields.map(\.key)).union(account.credentials.keys)
+    if account.provider == .lumo { return [CredentialField.lumoSessionCookie] }
+    return Set(account.provider.credentialFields.map(\.key)).union(account.credentials.keys)
       .subtracting([CredentialField.minimaxAnalyticsExpiresAt, CredentialField.mimoBrowserSession, CredentialField.stepFunBrowserSession, CredentialField.stepFunUserID,
         CredentialField.mistralBrowserSession, CredentialField.mistralUserID, CredentialField.mistralOrganizationID,
         CredentialField.longcatBrowserSession, CredentialField.longcatUserID, CredentialField.longcatSessionOrigin])
@@ -796,6 +800,10 @@ public final class QuotaDaemon {
       if let unknown = values.keys.sorted().first(where: { !editable.contains($0) }) {
         throw DaemonError.unknownCredentialKey(unknown, provider: account.provider)
       }
+      if account.provider == .lumo, let cookie = values[CredentialField.lumoSessionCookie] {
+        // A manual session replaces all imported CLI fields before validation.
+        return [CredentialField.lumoSessionCookie: cookie]
+      }
       var result = account.credentials
       if account.provider == .minimax {
         if let key = values[CredentialField.minimaxAPIKey], key != result[CredentialField.minimaxAPIKey] {
@@ -862,6 +870,10 @@ public final class QuotaDaemon {
   }
 
   private static func sharesPrimarySecret(_ lhs: [String: String], _ rhs: [String: String], provider: QuotaProvider) -> Bool {
+    if provider == .lumo {
+      return [CredentialField.lumoAccessToken, CredentialField.lumoSessionUID, CredentialField.lumoClientID]
+        .allSatisfy { lhs[$0]?.isEmpty == false && lhs[$0] == rhs[$0] }
+    }
     if provider == .stepFun {
       let leftKey = lhs[CredentialField.stepFunPlanKey]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
       let rightKey = rhs[CredentialField.stepFunPlanKey]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

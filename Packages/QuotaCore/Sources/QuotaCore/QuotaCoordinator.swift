@@ -41,6 +41,7 @@ public struct QuotaCoordinator: Sendable {
         StepFunQuotaClient(httpClient: httpClient),
         MistralQuotaClient(httpClient: httpClient),
         LongcatQuotaClient(httpClient: httpClient),
+        LumoQuotaClient(httpClient: httpClient),
         CommandCodeQuotaClient(httpClient: httpClient)
       ]
     )
@@ -151,12 +152,12 @@ public struct QuotaCoordinator: Sendable {
     }
 
     let previousByAccount = Dictionary(
-      (previousSnapshot?.providers ?? []).filter { $0.provider == .venice || $0.provider == .longcat }.map { ($0.accountKey, $0) },
+      (previousSnapshot?.providers ?? []).filter { [.venice, .longcat, .lumo].contains($0.provider) }.map { ($0.accountKey, $0) },
       uniquingKeysWith: { $0.fetchedAt >= $1.fetchedAt ? $0 : $1 }
     )
     var usages = ordered.compactMap(\.usage).map { usage in
       let previous = previousByAccount[usage.accountKey]
-      return LongcatQuotaEstimate.applying(
+      return BalanceQuotaEstimate.applying(
         to: VeniceQuotaEstimate.applying(to: usage, previous: previous), previous: previous)
     }
     var failures = ordered.compactMap(\.failure)
@@ -186,7 +187,8 @@ private struct FailureMessagePolicy: Sendable {
   private let secrets: [String]
 
   init(configurations: [ProviderRuntimeConfiguration]) {
-    let hiddenSecretKeys: Set<String> = [CredentialField.openAIRefreshToken, CredentialField.kimiRefreshToken,
+    let hiddenSecretKeys: Set<String> = [CredentialField.lumoSessionUID, CredentialField.lumoAccessToken,
+                                       CredentialField.openAIRefreshToken, CredentialField.kimiRefreshToken,
                                        CredentialField.mimoBrowserSession, CredentialField.stepFunBrowserSession,
                                        CredentialField.mistralBrowserSession, CredentialField.longcatBrowserSession]
     let values = configurations.flatMap { configuration in
@@ -215,6 +217,10 @@ private struct FailureMessagePolicy: Sendable {
       if let raw = configuration.credentials[CredentialField.mistralSessionCookies],
          let session = try? MistralSessionCookies(header: raw) {
         values += session.secretValues
+      }
+      if let raw = configuration.credentials[CredentialField.lumoSessionCookie],
+         let session = try? LumoSession(cookie: raw) {
+        values += [session.uid, session.token]
       }
       if let raw = configuration.credentials[CredentialField.longcatBrowserSession],
          let browser = try? LongcatBrowserSession(serialized: raw) {

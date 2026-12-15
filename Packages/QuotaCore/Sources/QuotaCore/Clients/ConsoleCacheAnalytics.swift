@@ -66,6 +66,30 @@ extension ProviderCacheAnalytics {
     return daily.rates(for: week)
   }
 
+  func lumoRates(_ configuration: ProviderRuntimeConfiguration, now: Date) async throws -> [CacheHitRate] {
+    let session = try LumoSession(credentials: configuration.credentials, now: now)
+    let week = AnalyticsWeek(now: now, zone: TimeZone(secondsFromGMT: 0)!)
+    let request = session.request(path: "ai/v1/usage/summary", query: [
+      URLQueryItem(name: "From", value: week.first), URLQueryItem(name: "To", value: week.today),
+      URLQueryItem(name: "Scope", value: "self"), URLQueryItem(name: "ClientType", value: "api")
+    ])
+    let envelope = try await parseJSONObject(from: data(for: request))
+    guard analyticsNumber(envelope["Code"]) == 1000, let days = envelope["Days"] as? [[String: Any]] else {
+      throw ConsoleAnalyticsError.invalid
+    }
+    var seen = Set<String>()
+    var daily = DailyCacheCounts()
+    for day in days {
+      guard let date = day["Date"] as? String, week.contains(date), seen.insert(date).inserted,
+            let rows = day["Usage"] as? [[String: Any]] else { throw ConsoleAnalyticsError.invalid }
+      for row in rows where row["ClientType"] as? String == "api" {
+        // Proton reports InputTokens net of the cached portion.
+        try daily.add(on: date, hits: row["CachedInputTokens"] ?? 0, misses: row["InputTokens"])
+      }
+    }
+    return daily.rates(for: week)
+  }
+
   func codingPlanRates(_ configuration: ProviderRuntimeConfiguration, now: Date) async throws -> [CacheHitRate] {
     let global = configuration.provider == .zai
     let credential = global ? CredentialField.zaiAPIKey : CredentialField.zhipuAPIKey

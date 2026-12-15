@@ -24,6 +24,7 @@ struct ProviderCacheAnalytics: Sendable {
     switch configuration.provider {
     case .zai, .zhipu: return try await codingPlanRates(configuration, now: now)
     case .xiaomiMiMo: return try await mimoRates(configuration, now: now)
+    case .lumo: return try await lumoRates(configuration, now: now)
     case .longcat: return try await longcatRates(configuration, now: now)
     case .gitHubCopilot: return try await copilotRates(configuration, now: now)
     case .openCodeGo: return try await openCodeRates(configuration, now: now)

@@ -13,7 +13,7 @@ CLI for login and renewal, with a private profile for each account.
 
 `CredentialDiscovery` exists only as an *optional import shortcut* — it can detect a
 login from a locally installed tool (Claude Code, Codex, Copilot, Antigravity,
-OpenCode, Devin CLI, Muse Code, Venice CLI, Cline, Junie, Step Code, Command Code)
+OpenCode, Devin CLI, Muse Code, Venice CLI, Cline, Junie, Step Code, Command Code, Lumo Code)
 so the user can one-click create a pre-filled account instead of pasting a token. Once
 imported, the account is copied into and owned by LLimit.
 
@@ -33,7 +33,7 @@ settings. The user's normal Codex login and existing imported accounts stay sepa
 Providers: Claude (Anthropic), OpenAI/ChatGPT, GitHub Copilot, Zhipu, Z.ai, Kimi,
 Google Antigravity, Devin, Meta Muse, OpenCode Go, Venice, Cline, JetBrains Junie,
 MiniMax M Plan, Xiaomi MiMo personal Token Plan, StepFun Step Plan, Mistral, Longcat,
-Command Code.
+Command Code, Proton Lumo.
 
 ## Layout
 
@@ -139,7 +139,7 @@ Linux:
 - The host app is **not sandboxed** (the import shortcut reads `~/.claude`, `~/.codex`,
   `~/.config/github-copilot`, `~/.kimi`, `~/.kimi-code`, `~/.gemini`,
   `~/.local/share/opencode`, `~/.local/share/devin`, `~/.config/muse`, `~/.venice`,
-  `~/.cline`, `~/.junie`, `~/.stepcode`, `~/.commandcode`, and the Keychain).
+  `~/.cline`, `~/.junie`, `~/.stepcode`, `~/.commandcode`, `~/.lumo`, and the Keychain).
   The widget extension **stays sandboxed**; it only reads the App Group container.
 - MiMo console cookies are owned by LLimit, stored only in local settings under
   `mimo.session_cookies`, and redacted like other credentials. macOS keeps an
@@ -189,6 +189,29 @@ Linux:
 6. Add unit tests (discovery parsing + client decoding) — these run on Linux.
 
 ## Provider API notes
+
+- **Proton Lumo** (`lumo`) reads `GET https://lumo.proton.me/api/payments/v5/products/lumo-credit`.
+  Use the decimal `Balance` in credits. Ignore auto-top-up and spending limits.
+  The first positive balance and each increase set a new estimated 100% value,
+  scoped to the account and session. Never infer a reset or issue inference or
+  billing changes. Personal cache reporting uses `GET /api/ai/v1/usage/summary`
+  with `Scope=self`, `ClientType=api` and seven UTC calendar dates.
+  On macOS, use an isolated nonpersistent WebKit session. Retain only one
+  Secure HttpOnly `AUTH-<UID>` cookie scoped to lumo.proton.me and the API, with
+  expiry. Validate the balance before saving browser or manual credentials.
+  File import accepts production Lumo Code `account.json` with `store=file`
+  and `credentials.json` from `~/.lumo` or absolute `LUMO_HOME`. Copy only
+  session UID, access token and platform client ID. Never import encryption
+  keys, refresh grants, model API keys, general Proton cookies or Keychain data.
+  Refuse redirects, shared cookies and caches. Reconnect or reimport on expiry.
+  Sources checked 2026-12-15 include the [API reference](https://developer.proton.me/lumo-api/reference),
+  [dashboard credit schema](https://github.com/ProtonMail/WebClients/blob/main/packages/payments/core/api/lumoCredit.ts),
+  [balance logic](https://github.com/ProtonMail/WebClients/blob/main/applications/lumo/src/app/features/api-keys/useLumoCredits.ts),
+  [usage schema](https://github.com/ProtonMail/WebClients/blob/main/applications/lumo/src/app/remote/usage.ts),
+  [CLI storage](https://github.com/ProtonLumo/lumo-code/blob/main/crates/lumo-auth/src/store.rs)
+  and [CLI transport](https://github.com/ProtonLumo/lumo-code/blob/main/crates/lumo-auth/src/api.rs).
+  The balance endpoint returned HTTP 401 without authentication. Authenticated
+  responses and browser capture are fixture-tested.
 
 - **Command Code**: provider `command-code`, secret `commandcode.api_key`.
   Read-only `GET https://api.commandcode.ai/alpha/whoami?limits=1` with

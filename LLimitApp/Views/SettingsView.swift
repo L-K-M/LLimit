@@ -97,8 +97,8 @@ struct SettingsView: View {
       MiniMaxLoginView(session: session, onClose: { model.dismissMiniMaxLogin() })
         .interactiveDismissDisabled()
     }
-    .sheet(item: $model.longcatLogin, onDismiss: { model.dismissLongcatLogin() }) { session in
-      LongcatLoginView(session: session, onClose: { model.dismissLongcatLogin() })
+    .sheet(item: $model.balanceLogin, onDismiss: { model.dismissBalanceLogin() }) { session in
+      BalanceLoginView(session: session, onClose: { model.dismissBalanceLogin() })
         .interactiveDismissDisabled()
     }
     .sheet(item: $model.veniceLogin, onDismiss: { model.dismissVeniceLogin() }) { session in
@@ -144,7 +144,7 @@ struct SettingsView: View {
       model.dismissStepFunLogin()
       model.dismissMistralLogin()
       model.dismissMiniMaxLogin()
-      model.dismissLongcatLogin()
+      model.dismissBalanceLogin()
       commitAccountDrafts()
     }
     // One last attempt on quit. A draft that is still rejected cannot be saved and
@@ -381,7 +381,7 @@ struct SettingsView: View {
           if provider == .xiaomiMiMo { model.connectMiMoAccount(account.id) }
           if provider == .stepFun { model.connectStepFunAccount(account.id) }
           if provider == .mistral { model.connectMistralAccount(account.id) }
-          if provider == .longcat { model.connectLongcatAccount(account.id) }
+          if provider == .longcat || provider == .lumo { model.connectBalanceAccount(account.id) }
           if provider == .venice { model.connectVeniceAccount(account.id) }
         })
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1167,14 +1167,17 @@ struct SettingsView: View {
               }
             } else if account.provider == .venice {
               veniceCredentials(for: account)
-            } else if account.provider == .longcat {
+            } else if account.provider == .longcat || account.provider == .lumo {
               VStack(alignment: .leading, spacing: 10) {
-                Button(account.hasRequiredCredentials ? "Reconnect Longcat" : "Connect Longcat") {
-                  commitAccountDrafts(); model.connectLongcatAccount(account.id)
+                let name = account.provider.displayName
+                Button(account.hasRequiredCredentials ? "Reconnect \(name)" : "Connect \(name)") {
+                  commitAccountDrafts(); model.connectBalanceAccount(account.id)
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(model.isRefreshing)
-                Text("Tracks your remaining token allowance and pack expiry. When no allowance is reported, each token increase sets a new estimated 100% baseline. Pack expiry does not imply a refill. Sign in again if Longcat expires the session.")
+                Text(account.provider == .lumo
+                  ? "The first positive API balance and each increase set the estimated 100% mark. Sign in again when your Lumo session expires."
+                  : "Tracks your remaining token allowance and pack expiry. When no allowance is reported, each token increase sets a new estimated 100% baseline. Pack expiry does not imply a refill. Sign in again if Longcat expires the session.")
                   .font(.caption).foregroundStyle(.secondary)
                   .fixedSize(horizontal: false, vertical: true)
               }

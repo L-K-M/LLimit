@@ -20,6 +20,7 @@ public enum QuotaProvider: String, CaseIterable, Codable, Sendable {
   case mistral = "mistral"
   case longcat = "longcat"
   case commandCode = "command-code"
+  case lumo = "lumo"
 
   public var initialCredentials: [String: String] {
     Dictionary(uniqueKeysWithValues: credentialFields.filter { !CredentialField.cacheAnalyticsFields.contains($0.key) }.map { ($0.key, "") })
@@ -65,6 +66,8 @@ public enum QuotaProvider: String, CaseIterable, Codable, Sendable {
       return "Longcat"
     case .commandCode:
       return "Command Code"
+    case .lumo:
+      return "Lumo"
     }
   }
 }
@@ -373,6 +376,14 @@ public extension QuotaProvider {
           help: "Paste the authentication Cookie header from longcat.ai/platform/usage (international platform). API keys cannot read this quota."
         )
       ]
+    case .lumo:
+      return [
+        CredentialFieldDescriptor(
+          key: CredentialField.lumoSessionCookie,
+          label: "Lumo session cookie",
+          help: "Use Connect Lumo on macOS or enter only AUTH-<UID>=<value> from lumo.proton.me. A model API key does not provide the dashboard balance."
+        )
+      ]
     case .commandCode:
       return [
         CredentialFieldDescriptor(
@@ -393,6 +404,12 @@ public extension QuotaProvider {
     if self == .venice, VeniceWebProfile.profile(from: credentials) != nil { return [] }
     #endif
     switch self {
+    case .lumo:
+      return !trimmedCredential(credentials[CredentialField.lumoSessionCookie]).isEmpty
+        || (!trimmedCredential(credentials[CredentialField.lumoAccessToken]).isEmpty
+          && !trimmedCredential(credentials[CredentialField.lumoSessionUID]).isEmpty
+          && !trimmedCredential(credentials[CredentialField.lumoClientID]).isEmpty)
+        ? [] : ["Lumo dashboard session or Lumo Code login"]
     case .stepFun:
       return !trimmedCredential(credentials[CredentialField.stepFunPlanKey]).isEmpty
         || !trimmedCredential(credentials[CredentialField.stepFunSessionToken]).isEmpty

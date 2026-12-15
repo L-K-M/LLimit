@@ -68,6 +68,7 @@ llimit accounts add --provider anthropic        # prompts for that provider's fi
 llimit accounts add --provider opencode-go      # prompts for your OpenCode Go API key
 llimit accounts add --provider venice           # prompts for your Venice API key
 llimit accounts add --provider cline            # prompts for your Cline API key
+llimit accounts add --provider lumo             # prompts for a Lumo dashboard session cookie
 llimit accounts add --provider command-code     # prompts for your Command Code API key
 llimit accounts add --provider junie            # prompts for your Junie API key
 llimit accounts add --provider minimax          # prompts for your global M Plan Subscription Key
@@ -194,6 +195,24 @@ without a percentage. Add it with `--provider cline`, or import a Cline login fr
 (`clineApiKey`). Only the access token is imported: LLimit does not renew Cline
 sessions, so an expired one needs a fresh import. No Cline process is required
 after import, and polling reads the account API without making inference requests.
+
+**Proton Lumo** tracks your remaining API credits. After signing in to Lumo
+Code, run `llimit accounts import --id lumo:cli`. For a file-backed production
+login in `~/.lumo` or an absolute `LUMO_HOME`, LLimit copies the session UID,
+access token and client ID. The refresh token, encryption key and model API key
+stay with Lumo Code. Reimport when the session expires.
+
+Without the CLI, run `llimit accounts add --provider lumo`. At the hidden
+prompt, enter only the `AUTH-<UID>=<value>` cookie for `lumo.proton.me` from
+the [API dashboard](https://lumo.proton.me/docs/api#api-usage). Keep the cookie
+private. Use an account with access to the balance. To replace an expired
+session, run `llimit accounts update <account-id> --set lumo.session_cookie`.
+LLimit checks the balance before saving a manually entered cookie.
+
+The balance is in credits. The percentage is estimated from the first positive
+balance or the most recent increase. The dashboard supplies no total allowance
+or reset time. Cache hit rates cover your API traffic today and over the last
+seven UTC days. These read-only requests generate no model usage.
 
 Command Code reads its account and billing API without generating tokens. Run
 `llimit accounts add --provider command-code` and enter a key from

@@ -194,7 +194,7 @@ struct ProviderChooserView: View {
   }
 
   private func usesSignIn(_ provider: QuotaProvider) -> Bool {
-    [.anthropic, .openAI, .xiaomiMiMo, .stepFun, .mistral, .longcat].contains(provider)
+    [.anthropic, .openAI, .xiaomiMiMo, .stepFun, .mistral, .longcat, .lumo].contains(provider)
   }
 
   private func connectionHelp(for provider: QuotaProvider) -> String {
@@ -207,6 +207,8 @@ struct ProviderChooserView: View {
       return "Sign in to the MiMo API Platform inside LLimit. LLimit renews the saved login automatically when possible."
     case .mistral:
       return "Sign in to Mistral Admin inside LLimit. Tracks included monthly Vibe Code and API allowances. Sign in again if Mistral expires the session."
+    case .lumo:
+      return "Sign in to Lumo inside LLimit with an account that can view the API balance. The dashboard requires a Lumo session. Reconnect when it expires."
     case .longcat:
       return "Sign in to the Longcat API Platform inside LLimit. Tracks your remaining token allowance and pack expiry. Sign in again if Longcat expires the session."
     case .stepFun:

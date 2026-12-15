@@ -46,6 +46,12 @@ public enum CredentialField {
 
   public static let clineAPIKey = "cline.api_key"
 
+  public static let lumoSessionCookie = "lumo.session_cookie"
+  public static let lumoCookieExpiry = "lumo.cookie_expiry"
+  public static let lumoAccessToken = "lumo.access_token"
+  public static let lumoSessionUID = "lumo.session_uid"
+  public static let lumoClientID = "lumo.client_id"
+
   public static let commandCodeAPIKey = "commandcode.api_key"
 
   public static let minimaxAPIKey = "minimax.api_key"

@@ -886,6 +886,8 @@ private func compactProviderName(for provider: QuotaProvider) -> String {
     return "Longcat"
   case .commandCode:
     return "Command Code"
+  case .lumo:
+    return "Lumo"
   }
 }
 

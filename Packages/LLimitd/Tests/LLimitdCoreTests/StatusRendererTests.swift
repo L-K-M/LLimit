@@ -146,6 +146,27 @@ final class StatusRendererTests: XCTestCase {
       .contains("Daily DIEM remaining 12.50 DIEM · USD balance $3.25"))
   }
 
+  func testLumoKeepsCreditAmountVisibleWithEstimatedPercentageOrInitialZero() throws {
+    for amount in [0.0, 1.25] {
+      let metric = UsageMetric(id: "credit-balance", label: "API balance", remainingPercent: amount > 0 ? 25 : nil,
+        remainingAmount: amount, estimatedTotal: amount > 0 ? 5 : nil, usedDisplay: amount > 0 ? "1.25 credits" : "0 credits")
+      let usage = ProviderUsage(provider: .lumo, title: "Lumo", metrics: [metric], fetchedAt: now)
+      let snapshot = QuotaSnapshot(generatedAt: now, providers: [usage], failures: [])
+      let object = try decodedWaybar(snapshot)
+      XCTAssertTrue(StatusRenderer.humanReadable(snapshot: snapshot, now: now).contains(metric.usedDisplay!))
+      let account = try XCTUnwrap((object["accounts"] as? [[String: Any]])?.first)
+      let row = try XCTUnwrap((account["metrics"] as? [[String: Any]])?.first)
+      XCTAssertEqual(row["remainingAmount"] as? Double, amount)
+      if amount == 0 {
+        XCTAssertNil(object["percentage"])
+        XCTAssertTrue((object["text"] as? String)?.contains("0 credits") == true)
+      } else {
+        XCTAssertEqual(object["percentage"] as? Int, 25)
+        XCTAssertEqual(object["estimated"] as? Bool, true)
+      }
+    }
+  }
+
   func testCommandCodeBalancesStayVisibleWithAndWithoutSubscriptionWindows() throws {
     let balances = [
       UsageMetric(id: "monthly-credits", label: "Monthly plan credits", remainingAmount: 50, usedDisplay: "50 credits left"),

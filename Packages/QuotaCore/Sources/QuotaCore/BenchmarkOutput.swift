@@ -308,7 +308,8 @@ public struct BenchmarkRedactor: Sendable {
   private let secrets: [String]
 
   public init(configurations: [ProviderRuntimeConfiguration]) {
-    let hiddenKeys: Set<String> = [CredentialField.openAIRefreshToken, CredentialField.kimiRefreshToken,
+    let hiddenKeys: Set<String> = [CredentialField.lumoSessionUID, CredentialField.lumoAccessToken,
+      CredentialField.openAIRefreshToken, CredentialField.kimiRefreshToken,
       CredentialField.mimoBrowserSession, CredentialField.stepFunBrowserSession,
       CredentialField.mistralBrowserSession, CredentialField.longcatBrowserSession]
     var values: Set<String> = []
@@ -331,6 +332,9 @@ public struct BenchmarkRedactor: Sendable {
       if let raw = configuration.credentials[CredentialField.stepFunBrowserSession], let session = try? StepFunBrowserSession(serialized: raw) { values.formUnion(session.secretValues) }
       if let raw = configuration.credentials[CredentialField.mistralBrowserSession], let session = try? MistralBrowserSession(serialized: raw) { values.formUnion(session.secretValues) }
       if let raw = configuration.credentials[CredentialField.mistralSessionCookies], let session = try? MistralSessionCookies(header: raw) { values.formUnion(session.secretValues) }
+      if let raw = configuration.credentials[CredentialField.lumoSessionCookie], let session = try? LumoSession(cookie: raw) {
+        values.formUnion([session.uid, session.token])
+      }
       if let raw = configuration.credentials[CredentialField.longcatBrowserSession], let session = try? LongcatBrowserSession(serialized: raw) { values.formUnion(session.secretValues) }
       if let raw = configuration.credentials[CredentialField.longcatSessionCookies], let session = try? LongcatSessionCookies(header: raw) { values.formUnion(session.secretValues) }
     }

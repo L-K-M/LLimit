@@ -76,7 +76,7 @@ final class AppModel: ObservableObject {
   @Published var stepFunLogin: StepFunLoginSession?
   @Published var mistralLogin: MistralLoginSession?
   @Published var miniMaxLogin: MiniMaxLoginSession?
-  @Published var longcatLogin: LongcatLoginSession?
+  @Published var balanceLogin: BalanceLoginSession?
   @Published var veniceLogin: VeniceLoginSession?
   @Published private(set) var veniceAccountMessages: [String: String] = [:]
   @Published private(set) var codexAccountMessages: [String: String] = [:]
@@ -277,7 +277,7 @@ final class AppModel: ObservableObject {
       .union(stepFunLogin.map { [$0.accountID] } ?? [])
       .union(mistralLogin.map { [$0.accountID] } ?? [])
       .union(miniMaxLogin.map { [$0.accountID] } ?? [])
-      .union(longcatLogin.map { [$0.accountID] } ?? [])
+      .union(balanceLogin.map { [$0.accountID] } ?? [])
       .union(veniceLogin.map { [$0.accountID] } ?? [])
   }
 
@@ -598,7 +598,7 @@ final class AppModel: ObservableObject {
     if stepFunLogin?.accountID == accountID { dismissStepFunLogin() }
     if mistralLogin?.accountID == accountID { dismissMistralLogin() }
     if miniMaxLogin?.accountID == accountID { dismissMiniMaxLogin() }
-    if longcatLogin?.accountID == accountID { dismissLongcatLogin() }
+    if balanceLogin?.accountID == accountID { dismissBalanceLogin() }
     if veniceLogin?.accountID == accountID { dismissVeniceLogin() }
     var updated = currentSettings()
     updated.accounts.removeAll { $0.id == accountID }
@@ -789,7 +789,7 @@ final class AppModel: ObservableObject {
       && stepFunLogin?.accountID != account.id
       && mistralLogin?.accountID != account.id
       && veniceLogin?.accountID != account.id
-      && longcatLogin?.accountID != account.id
+      && balanceLogin?.accountID != account.id
   }
 
   /// Creates a new LLimit-owned account pre-filled with a detected credential.
@@ -1058,41 +1058,48 @@ final class AppModel: ObservableObject {
     if syncSettingsToWidgetStore(settings.redactedCredentials()) { reloadWidgetTimelines() }
   }
 
-  func connectLongcatAccount(_ accountID: String) {
-    guard !isRefreshing, longcatLogin == nil, !configurationLoadFailed,
-          account(withID: accountID)?.provider == .longcat else { return }
+  func connectBalanceAccount(_ accountID: String) {
+    guard !isRefreshing, balanceLogin == nil, !configurationLoadFailed,
+          let provider = account(withID: accountID)?.provider,
+          let service = BalanceLoginSession.Service(provider) else { return }
     signInSkippedAccountIDs.insert(accountID)
     let revision = credentialEditRevisions[accountID]
-    longcatLogin = LongcatLoginSession(accountID: accountID) { [weak self] attemptID, browser in
+    balanceLogin = BalanceLoginSession(accountID: accountID, service: service) { [weak self] attemptID, browser in
       guard let self else { throw CancellationError() }
-      try await self.finishLongcatLogin(attemptID: attemptID, accountID: accountID,
+      try await self.finishBalanceLogin(attemptID: attemptID, accountID: accountID,
         originalRevision: revision, browser: browser)
     }
   }
 
-  func dismissLongcatLogin() {
-    guard let session = longcatLogin else { return }
+  func dismissBalanceLogin() {
+    guard let session = balanceLogin else { return }
     session.cancel()
-    longcatLogin = nil
+    balanceLogin = nil
     catchUpAfterSignIn(session.accountID)
   }
 
-  private func finishLongcatLogin(attemptID: UUID, accountID: String, originalRevision: UUID?,
-                                  browser: LongcatBrowserSession) async throws {
-    guard longcatLogin?.id == attemptID, let original = account(withID: accountID),
-          original.provider == .longcat else { throw CancellationError() }
+  private func finishBalanceLogin(attemptID: UUID, accountID: String, originalRevision: UUID?,
+                                  browser: BalanceLoginSession.Login) async throws {
+    guard let attempt = balanceLogin, attempt.id == attemptID, let original = account(withID: accountID),
+          original.provider == attempt.service.provider else { throw CancellationError() }
     var candidate = original.runtimeConfiguration()
-    // An explicit reconnect may select another account. Verify the server's
-    // identity before this temporary browser replaces the stored connection.
-    candidate.credentials = [CredentialField.longcatSessionCookies: browser.cookieHeader,
-      CredentialField.longcatBrowserSession: try browser.encoded()]
-    let connection = try await LongcatQuotaClient(httpClient: URLSessionHTTPClient())
-      .verifiedConnection(configuration: candidate, now: Date())
-    let credentials = try browser.credentials(userID: connection.userID)
+    let credentials: [String: String]
+    switch browser {
+    case .longcat(let session):
+      candidate.credentials = [CredentialField.longcatSessionCookies: session.cookieHeader,
+        CredentialField.longcatBrowserSession: try session.encoded()]
+      let connection = try await LongcatQuotaClient(httpClient: URLSessionHTTPClient())
+        .verifiedConnection(configuration: candidate, now: Date())
+      credentials = try session.credentials(userID: connection.userID)
+    case .lumo(let session):
+      credentials = session.credentials
+      candidate.credentials = credentials
+      _ = try await LumoQuotaClient(httpClient: URLSessionHTTPClient()).fetchUsage(configuration: candidate, now: Date())
+    }
     try Task.checkCancellation()
-    guard !configurationLoadFailed, longcatLogin?.id == attemptID,
+    guard !configurationLoadFailed, balanceLogin?.id == attemptID,
           credentialEditRevisions[accountID] == originalRevision,
-          let index = providerAccounts.firstIndex(where: { $0.id == accountID && $0.provider == .longcat }) else {
+          let index = providerAccounts.firstIndex(where: { $0.id == accountID && $0.provider == original.provider }) else {
       throw CancellationError()
     }
     let previous = providerAccounts[index]
@@ -1106,8 +1113,8 @@ final class AppModel: ObservableObject {
     try settingsStore.save(settings)
     providerAccounts[index].credentials = credentials
     credentialEditRevisions[accountID] = UUID()
-    longcatLogin?.webView.stopLoading()
-    longcatLogin = nil
+    balanceLogin?.webView.stopLoading()
+    balanceLogin = nil
     reloadAccountStatuses()
     if syncSettingsToWidgetStore(currentSettings().redactedCredentials()) { reloadWidgetTimelines() }
     catchUpAfterSignIn(accountID)
@@ -1960,7 +1967,7 @@ final class AppModel: ObservableObject {
       if stepFunLogin?.accountID == accountID { return .rejected(.signInInProgress) }
       if mistralLogin?.accountID == accountID { return .rejected(.signInInProgress) }
       if miniMaxLogin?.accountID == accountID { return .rejected(.signInInProgress) }
-      if longcatLogin?.accountID == accountID { return .rejected(.signInInProgress) }
+      if balanceLogin?.accountID == accountID { return .rejected(.signInInProgress) }
       if veniceLogin?.accountID == accountID { return .rejected(.signInInProgress) }
       if codexAccountIsBusy(accountID) { return .rejected(.signInInProgress) }
       // The CLI owns managed login credentials. A separately supplied reporting key
@@ -2453,7 +2460,7 @@ final class AppModel: ObservableObject {
     case .gitHubCopilot, .zhipu, .zai: return .monthly
     case .googleAntigravity: return .other
     case .junie: return .monthly
-    case .xiaomiMiMo, .longcat: return .other
+    case .xiaomiMiMo, .longcat, .lumo: return .other
     case .venice: return .daily
     // ClinePass reports a five-hour, weekly and monthly window; monthly is the
     // longest, and it owns the account's primary color once usage is live.
@@ -2580,7 +2587,8 @@ final class AppModel: ObservableObject {
               CredentialField.longcatUserID, CredentialField.longcatSessionOrigin].contains(where: {
             previousAccount.credentials[$0] != updatedAccount.credentials[$0]
           })
-        if veniceKeyChanged || junieAllowanceChanged || mimoIdentityChanged || stepFunIdentityChanged || mistralIdentityChanged || longcatAuthenticationChanged {
+        if previousAccount.provider == .lumo || veniceKeyChanged || junieAllowanceChanged || mimoIdentityChanged
+          || stepFunIdentityChanged || mistralIdentityChanged || longcatAuthenticationChanged {
           // Different accounts or denominators cannot share a trend line.
           try invalidateAccountUsageAndHistory(for: previousAccount)
         } else {
