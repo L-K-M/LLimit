@@ -9,7 +9,7 @@
 - **Linux** — a desktop account chooser, quota window, tray icon and headless CLI with status-bar modules
   (waybar, polybar, eww) and Fedora, Debian and Ubuntu packages.
 
-**Latest release:** v<!-- version -->1.3.1<!-- /version --> · [Download](https://github.com/L-K-M/LLimit/releases/latest)
+**Latest release:** v<!-- version -->1.3.2<!-- /version --> · [Download](https://github.com/L-K-M/LLimit/releases/latest)
 (macOS `.dmg`/`.zip` and Linux `.rpm`/`.deb` for x86-64 and ARM64)
 
 ![screenshot widgets](screenshot-widgets.png)
