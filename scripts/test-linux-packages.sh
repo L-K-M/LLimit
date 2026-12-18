@@ -38,6 +38,14 @@ for format in deb rpm; do
   test -x "$usr/bin/llimit-tray"
   test -s "$usr/share/llimit/tray/llimit_tray.py"
   test -s "$usr/share/llimit/examples/waybar/llimit.jsonc"
+  if [[ -f "${SOURCE:-.}/Packages/LLimitd/tray/llimit_desktop.py" ]]; then
+    test -x "$usr/bin/llimit-desktop"
+    test -s "$usr/share/icons/hicolor/scalable/apps/ch.lkmc.LLimit.svg"
+    test -s "$usr/share/llimit/tray/desktop_setup.py"
+    test -s "$usr/share/llimit/tray/llimit_desktop.py"
+    desktop-file-validate "$usr/share/applications/ch.lkmc.LLimit.desktop" \
+      "$work/$format/etc/xdg/autostart/llimit-setup.desktop"
+  fi
   for file in "$usr/share/doc/llimit/"{copyright,Third-Party-Notices.txt}; do
     grep -q 'Daniel Stenberg' "$file"
     grep -q 'BoringSSL' "$file"
@@ -45,6 +53,10 @@ for format in deb rpm; do
     grep -q 'Rich Felker' "$file"
   done
 done
+
+if [[ -f "${SOURCE:-.}/Packages/LLimitd/tray/llimit_desktop.py" ]]; then
+  timeout 90 dbus-run-session -- xvfb-run -a /usr/bin/python3 -I scripts/test-llimit-desktop.py "$work/rpm"
+fi
 
 docker run --rm -i --network none -e VERSION="$version" fedora:44 bash -ec '
   cat > /tmp/llimit.rpm

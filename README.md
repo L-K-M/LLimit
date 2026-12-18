@@ -6,7 +6,7 @@
 > LLM disclosure: This codebase was written with substantial help from large language models: AI coding agents working from the [`AGENTS.md`](AGENTS.md) brief in this repo.
 
 - **macOS** — a menu-bar app + desktop widgets.
-- **Linux** — a headless `llimit` daemon + CLI, with ready-made status-bar modules
+- **Linux** — a desktop account chooser, quota window, tray icon and headless CLI with status-bar modules
   (waybar, polybar, eww) and Fedora, Debian and Ubuntu packages.
 
 **Latest release:** v<!-- version -->1.3.1<!-- /version --> · [Download](https://github.com/L-K-M/LLimit/releases/latest)
@@ -30,8 +30,19 @@ token. You can always add accounts manually too.
 ## Linux quickstart
 
 Download one package from the [latest release](https://github.com/L-K-M/LLimit/releases/latest).
-Run `uname -m` to check your architecture. In the download directory, use the
-command for your distribution. The packages include a static binary.
+Choose the Fedora RPM or Debian/Ubuntu package for your processor.
+Open it with your software installer and approve the installation.
+
+**Desktop setup** is available in builds after v1.3.1. Open **LLimit** from
+Applications or wait for setup at your next desktop login. Select the logins
+you want to copy and choose **Import and start**. LLimit starts tracking quota
+and starts the tray at login unless you clear the tray option. Open LLimit
+anytime to see your quota, including on GNOME without a tray extension.
+
+### Terminal setup
+
+For v1.3.1 or a headless system, install the package from the download directory
+with the command for your distribution.
 
 ```bash
 # Fedora

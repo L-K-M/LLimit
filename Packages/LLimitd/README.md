@@ -1,6 +1,6 @@
 # llimitd — LLimit for Linux
 
-A headless port of LLimit's quota tracking: a `llimit` CLI plus a refresh daemon,
+LLimit for Linux pairs desktop setup with the `llimit` CLI and refresh daemon,
 reusing the verified `QuotaCore` package untouched. `llimit status --json` is the
 credential-free display contract; drop-in bar modules for waybar, polybar and eww
 live in [`examples/`](examples/).
@@ -721,7 +721,11 @@ implementation means hand-marshalling both — roughly 1,000 lines that CI canno
 meaningfully exercise. PyGObject wraps them already, and the tray needs nothing
 from QuotaCore but the JSON the CLI already emits.
 
-Only the optional tray needs GTK. Install its dependencies for your distribution.
+The desktop window and tray use GTK. Fedora installs the bindings on systems
+with GTK, Plasma Workspace or a desktop portal. Debian and Ubuntu install them
+as recommended packages. Headless Debian installations can use
+`--no-install-recommends`. If you skipped the desktop dependencies, install them
+for your distribution.
 
 ```bash
 # Fedora
@@ -735,7 +739,8 @@ sudo apt install python3-gi gir1.2-ayatanaappindicator3-0.1
 
 GNOME shows no tray icons without the AppIndicator extension; KDE, Cinnamon,
 XFCE, MATE and most wlroots bars (waybar's `tray` module) show them natively.
-On GNOME, the bar modules or the extension are the options.
+The quota window works without a tray. On GNOME you can also enable
+[AppIndicator support](https://extensions.gnome.org/extension/615/appindicator-support/).
 
 ## Install a Linux package
 
@@ -747,7 +752,8 @@ No Swift toolchain is required.
 | `x86_64` | `llimit-<version>-1.x86_64.rpm` | `llimit_<version>_amd64.deb` |
 | `aarch64` | `llimit-<version>-1.aarch64.rpm` | `llimit_<version>_arm64.deb` |
 
-In the directory containing the downloaded package, run the matching command.
+Open the package in your software installer and approve installation. You can
+also use the matching command from the download directory.
 
 ```bash
 # Fedora
@@ -763,7 +769,27 @@ the installation command. Neither package adds a software repository.
 
 Both install `/usr/bin/llimit`, systemd user units in `/usr/lib/systemd/user/`,
 the optional tray launcher and bar examples in `/usr/share/llimit/examples/`.
-Set up the daemon as your usual user.
+
+### Desktop setup
+
+Packages built after v1.3.1 include **LLimit** in Applications. Open it after
+installation, or let your desktop launch it once at the next login. Existing
+settings suppress the automatic prompt. Closing setup without confirming
+leaves your accounts and services alone. You can reopen it from Applications.
+
+LLimit looks for supported logins on this computer. Select the accounts you
+want and choose **Import and start**. Only selected logins are copied into
+your private LLimit settings. Existing accounts stay intact. A different login
+for the same provider is added separately. If no logins appear, sign in to a
+supported local tool and choose **Scan again**.
+
+Tracking starts immediately and at login for your user. Existing timer schedules
+are preserved. Clear **Show the tray icon at login** to skip starting the tray.
+Open **LLimit** to check quota, or choose **Accounts** to add another login.
+
+### Headless setup
+
+You can also use the CLI as your usual user, including on v1.3.1.
 
 ```bash
 llimit accounts add --provider anthropic    # or: llimit accounts import

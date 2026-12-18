@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=LLimit setup
+Comment=Choose accounts to track on first login
+Exec=/usr/bin/llimit-desktop --autostart
+Icon=ch.lkmc.LLimit
+Terminal=false

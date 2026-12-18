@@ -129,6 +129,12 @@ class BuildMenuModelTests(unittest.TestCase):
         model = build_menu_model(self.sample())
         self.assertEqual(model.rows[0].text, "Updated just now")
 
+    def test_packaged_tray_opens_the_desktop_including_on_failure(self):
+        for payload in (None, {"class": "empty"}, {"class": "ok", "accounts": [{"name": "A"}]}):
+            model = build_menu_model(payload, desktop=True)
+            self.assertEqual(action_names(model), ["open", "refresh", "quit"])
+            self.assertFalse(any("accounts import" in row.text for row in model.rows))
+
     def test_actions_are_always_offered(self):
         for payload in (self.sample(), {"class": "empty", "accounts": []}, None, [], "nonsense"):
             self.assertEqual(action_names(build_menu_model(payload)), ["refresh", "quit"])

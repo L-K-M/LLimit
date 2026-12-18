@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=LLimit
+Comment=Track remaining AI subscription quota
+Exec=/usr/bin/llimit-desktop
+Icon=ch.lkmc.LLimit
+Terminal=false
+Categories=Utility;
+Keywords=quota;usage;AI;limits;

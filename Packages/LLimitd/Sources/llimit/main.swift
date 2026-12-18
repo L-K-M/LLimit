@@ -95,6 +95,8 @@ func runAccounts(_ args: [String]) async {
     accountsList()
   case "add":
     await accountsAdd(Array(args.dropFirst()))
+  case "desktop-import" where args.count == 1:
+    desktopImport()
   case "import":
     accountsImport(Array(args.dropFirst()))
   case "enable", "disable":

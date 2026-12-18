@@ -55,7 +55,7 @@ jobs:
           git -C tagged rev-parse HEAD
 
       - name: Install Swift 6.2.3 and packaging tools
-        run: scripts/ci-install-swift.sh rpm cpio
+        run: scripts/ci-install-swift.sh rpm cpio desktop-file-utils python3-gi gir1.2-gtk-3.0 xvfb xauth dbus-daemon
 
       - name: Test package version configuration
         if: inputs.tag == ''

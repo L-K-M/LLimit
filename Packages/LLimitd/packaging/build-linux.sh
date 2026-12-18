@@ -96,9 +96,28 @@ cat > "$STAGE/usr/bin/llimit-tray" <<'WRAPPER'
 # from the distro (python3-gi), so they are only importable by the distro
 # interpreter. A pyenv/conda python3 earlier on PATH would fail to load the
 # compiled _gi module built for a different minor version.
-exec /usr/bin/python3 /usr/share/llimit/tray/llimit_tray.py "$@"
+exec /usr/bin/python3 -Es /usr/share/llimit/tray/llimit_tray.py --llimit /usr/bin/llimit "$@"
 WRAPPER
 chmod 0755 "$STAGE/usr/bin/llimit-tray"
+
+# Manual release jobs can also package tags predating the desktop importer.
+# Setup belongs to the graphical user session, never an installer scriptlet.
+DESKTOP=0
+DEB_TRAY="Recommends: ca-certificates
+Suggests: python3-gi, gir1.2-ayatanaappindicator3-0.1"
+if [[ -f "$ROOT/tray/llimit_desktop.py" ]]; then
+  DESKTOP=1
+  DEB_TRAY="Recommends: ca-certificates, python3-gi, gir1.2-gtk-3.0, gir1.2-ayatanaappindicator3-0.1"
+  install -m 0644 "$ROOT"/tray/{llimit_desktop,desktop_setup}.py "$STAGE/usr/share/llimit/tray/"
+  install -Dm0644 "$ROOT/tray/ch.lkmc.LLimit.svg" "$STAGE/usr/share/icons/hicolor/scalable/apps/ch.lkmc.LLimit.svg"
+  install -Dm0644 "$ROOT/tray/ch.lkmc.LLimit.desktop" "$STAGE/usr/share/applications/ch.lkmc.LLimit.desktop"
+  install -Dm0644 "$ROOT/tray/llimit-setup.desktop" "$STAGE/etc/xdg/autostart/llimit-setup.desktop"
+  cat > "$STAGE/usr/bin/llimit-desktop" <<'WRAPPER'
+#!/bin/sh
+exec /usr/bin/python3 -Es /usr/share/llimit/tray/llimit_desktop.py "$@"
+WRAPPER
+  chmod 0755 "$STAGE/usr/bin/llimit-desktop"
+fi
 
 # Bar examples and docs.
 mkdir -p "$STAGE/usr/share/llimit" "$STAGE/usr/share/doc/llimit"
@@ -149,7 +168,7 @@ if [[ "$FORMAT" != deb ]]; then
   # RPM reserves '-' for Release. '~' sorts prereleases before the final version.
   RPM_VERSION="${VERSION/-/\~}"
   rpmbuild -bb --define "_topdir $WORK/rpmbuild" --define "llimit_version $RPM_VERSION" \
-    "$ROOT/packaging/llimit.spec"
+    --define "llimit_desktop $DESKTOP" "$ROOT/packaging/llimit.spec"
   RPM="llimit-$RPM_VERSION-1.$ARCH.rpm"
   install -m 0644 "$WORK/rpmbuild/RPMS/$ARCH/$RPM" "$OUT_DIR/$RPM"
   echo "Built $OUT_DIR/$RPM"
@@ -167,8 +186,7 @@ Section: utils
 Priority: optional
 Architecture: $DEB_ARCH
 Maintainer: L-K-M <https://github.com/L-K-M/LLimit>
-Recommends: ca-certificates
-Suggests: python3-gi, gir1.2-ayatanaappindicator3-0.1
+$DEB_TRAY
 Description: LLM subscription quota tracking for Linux status bars
  llimit tracks remaining LLM subscription quota (Claude, ChatGPT, Copilot,
  Zhipu, Z.ai, Kimi, Antigravity) and exposes it to status bars. Ships a refresh
@@ -176,14 +194,9 @@ Description: LLM subscription quota tracking for Linux status bars
  waybar/polybar/eww modules driven by 'llimit status --json', and an optional
  tray icon with a per-limit popup.
  .
- Enable the daemon after installing:
-   systemctl --user enable --now llimit.service
- Then see /usr/share/llimit/examples for your bar.
- .
- The tray icon is optional and needs GTK, so its dependencies are only
- suggested — the daemon and bar modules have none:
-   sudo apt install python3-gi gir1.2-ayatanaappindicator3-0.1
-   systemctl --user enable --now llimit-tray.service
+ On a desktop, open LLimit to choose accounts and start tracking.
+ For headless use, run systemctl --user enable --now llimit.service
+ after adding accounts. See /usr/share/llimit/examples for bar modules.
 EOF
 
 DEB="$OUT_DIR/llimit_${VERSION}_${DEB_ARCH}.deb"

@@ -184,12 +184,17 @@ def failure_note(failed: int, total: int) -> str:
     return f"{failed} of {total} accounts failed to refresh"
 
 
-def build_menu_model(status: dict[str, Any] | None, now: datetime | None = None) -> TrayModel:
+def build_menu_model(status: dict[str, Any] | None, now: datetime | None = None, *, desktop=False) -> TrayModel:
     """Turn one `llimit status --json` payload into the tray's label, icon and rows.
 
     Pure and total: a missing, malformed or empty payload still yields a usable
     menu, because the tray must keep working when the daemon is down.
     """
+    actions = [MenuRow("separator")]
+    if desktop:
+        actions.append(MenuRow("action", "Open LLimit", action="open"))
+    actions.extend([MenuRow("action", "Refresh now", action="refresh"),
+                    MenuRow("action", "Quit", action="quit")])
     if not isinstance(status, dict):
         return TrayModel(
             label="LLimit",
@@ -199,9 +204,7 @@ def build_menu_model(status: dict[str, Any] | None, now: datetime | None = None)
             rows=[
                 MenuRow("note", "Could not read llimit status"),
                 MenuRow("note", "Is llimit installed and on PATH?"),
-                MenuRow("separator"),
-                MenuRow("action", "Refresh now", action="refresh"),
-                MenuRow("action", "Quit", action="quit"),
+                *actions,
             ],
         )
 
@@ -215,6 +218,8 @@ def build_menu_model(status: dict[str, Any] | None, now: datetime | None = None)
     # First tooltip line is the freshness stamp ("Updated 4m ago"); surface it as
     # the popup's first line so the user can tell stale data from live data.
     updated = tooltip.split("\n", 1)[0].strip() if tooltip else ""
+    if desktop and status_class == "empty":
+        updated = ""
     if updated:
         rows.append(MenuRow("note", updated))
     if failed:
@@ -243,11 +248,10 @@ def build_menu_model(status: dict[str, Any] | None, now: datetime | None = None)
                 rows.append(MenuRow("metric", line.strip()))
     else:
         rows.append(MenuRow("note", "No quota data yet"))
-        rows.append(MenuRow("metric", "Add an account: llimit accounts import"))
+        if not desktop:
+            rows.append(MenuRow("metric", "Add an account: llimit accounts import"))
 
-    rows.append(MenuRow("separator"))
-    rows.append(MenuRow("action", "Refresh now", action="refresh"))
-    rows.append(MenuRow("action", "Quit", action="quit"))
+    rows.extend(actions)
 
     label = status.get("text") or "LLimit"
     description = [STATUS_SENTENCES.get(status_class, "LLimit.")]
@@ -361,7 +365,11 @@ def _run_tray(args: argparse.Namespace) -> int:
     def on_quit(_item: Any) -> None:
         Gtk.main_quit()
 
-    handlers = {"refresh": on_refresh, "quit": on_quit}
+    def on_open(_item: Any) -> None:
+        from gi.repository import Gio
+        Gio.Subprocess.new(["/usr/bin/llimit-desktop"], Gio.SubprocessFlags.NONE)
+
+    handlers = {"refresh": on_refresh, "quit": on_quit, "open": on_open}
     items: list[Any] = []
     shown: TrayModel | None = None
 
@@ -410,6 +418,7 @@ def _run_tray(args: argparse.Namespace) -> int:
     # and Quit included — for as long as it takes, up to STATUS_TIMEOUT_SECONDS.
     # Read off-thread and marshal the result back with idle_add, which runs on
     # the main loop, so rebuild() is still only ever called from the main thread.
+    desktop = os.access("/usr/bin/llimit-desktop", os.X_OK)
     poll_in_flight = threading.Event()
 
     def poll() -> bool:
@@ -425,9 +434,9 @@ def _run_tray(args: argparse.Namespace) -> int:
             # so this should not raise — but a dead poll thread that never cleared
             # the flag would freeze updates permanently, so be explicit.
             try:
-                model = build_menu_model(read_status(args.llimit))
+                model = build_menu_model(read_status(args.llimit), desktop=desktop)
             except Exception:  # noqa: BLE001 - keep polling whatever happens
-                model = build_menu_model(None)
+                model = build_menu_model(None, desktop=desktop)
             finally:
                 poll_in_flight.clear()
             GLib.idle_add(rebuild, model)
@@ -468,7 +477,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--interval must be a positive number of seconds")
 
     if args.print_menu:
-        model = build_menu_model(read_status(args.llimit))
+        model = build_menu_model(read_status(args.llimit), desktop=os.access("/usr/bin/llimit-desktop", os.X_OK))
         print(f"icon:  {model.icon}")
         print(f"label: {model.label}")
         for row in model.rows:
