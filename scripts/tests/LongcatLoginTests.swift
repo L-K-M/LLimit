@@ -153,13 +153,38 @@ struct LongcatLoginTests {
     defer { lumo.cancel() }
     let store = lumo.webView.configuration.websiteDataStore
     precondition(!store.isPersistent && store !== firstStore)
-    seed([cookie("AUTH-fixture", "session-value", domain: "lumo.proton.me", path: "/api/"),
+    seed([cookie("AUTH-guest", "guest-value", domain: "lumo.proton.me", path: "/api/"),
+          cookie("AUTH-fixture", "session-value", domain: "lumo.proton.me", path: "/api/"),
           cookie("REFRESH-fixture", "excluded", domain: "lumo.proton.me"),
           cookie("AUTH-sso", "excluded", domain: "account.proton.me")], in: lumo)
     loadFixture(in: lumo, origin: URL(string: "https://account.proton.me/")!)
     lumo.connect()
     precondition(!lumo.isConnecting && lumoCredentials == nil)
-    loadFixture(in: lumo, origin: URL(string: "https://lumo.proton.me/")!)
+    let lumoURL = URL(string: "https://lumo.proton.me/u/1")!
+    lumo.webView.loadHTMLString("""
+      <script>
+        localStorage.setItem('ps-1', JSON.stringify({UID:'fixture',blob:'excluded'}));
+        localStorage.setItem('ps-2', JSON.stringify({UID:'another'}));
+      </script>
+      """, baseURL: lumoURL)
+    wait(until: { lumo.webView.url == lumoURL && !lumo.webView.isLoading })
+    lumo.connect()
+    wait(until: { !lumo.isConnecting })
+    precondition(lumoCredentials == [CredentialField.lumoSessionCookie: "AUTH-fixture=session-value"])
+
+    lumoCredentials = nil
+    for path in ["/guest", "/u/2", "/u/3", "/"] {
+      loadFixture(in: lumo, origin: URL(string: "https://lumo.proton.me\(path)")!)
+      lumo.connect()
+      wait(until: { !lumo.isConnecting })
+      precondition(lumoCredentials == nil, "Never adopt the wrong session when the active account is unavailable")
+      precondition(lumo.message.contains(path == "/u/2" ? "session cookie" : "identify"))
+      precondition(!lumo.message.contains("fixture") && !lumo.message.contains("another"))
+    }
+
+    let apiURL = URL(string: "https://lumo.proton.me/docs/api")!
+    lumo.webView.loadHTMLString("<script>localStorage.removeItem('ps-2')</script>", baseURL: apiURL)
+    wait(until: { lumo.webView.url == apiURL && !lumo.webView.isLoading })
     lumo.connect()
     wait(until: { !lumo.isConnecting })
     precondition(lumoCredentials == [CredentialField.lumoSessionCookie: "AUTH-fixture=session-value"])

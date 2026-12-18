@@ -21,14 +21,19 @@ public struct LumoSession: Sendable {
     return values
   }
 
-  public init(cookies: [HTTPCookie], now: Date = Date()) throws {
+  public init(cookies: [HTTPCookie], activeUID: String? = nil, now: Date = Date()) throws {
+    let activeName = activeUID.map { "AUTH-\($0)" }
     let candidates = cookies.filter {
       ["lumo.proton.me", ".lumo.proton.me"].contains($0.domain.lowercased())
         && ["/", "/api", "/api/"].contains($0.path)
         && $0.name.hasPrefix("AUTH-") && $0.isSecure && $0.isHTTPOnly
+        && (activeName == nil || $0.name == activeName)
         && ($0.expiresDate.map { $0 > now } ?? true)
     }
-    guard candidates.count == 1, let cookie = candidates.first else { throw Self.reconnect }
+    guard candidates.count == 1, let cookie = candidates.first else {
+      throw ProviderClientError(kind: .auth,
+        message: "Couldn’t match a Lumo session cookie to this account. Open API in Lumo and try Connect Account again.")
+    }
     try self.init(uid: String(cookie.name.dropFirst(5)), token: cookie.value, expiry: cookie.expiresDate)
   }
 
