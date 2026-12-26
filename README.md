@@ -36,8 +36,13 @@ Open it with your software installer and approve the installation.
 **Desktop setup** is available in builds after v1.3.1. Open **LLimit** from
 Applications or wait for setup at your next desktop login. Select the logins
 you want to copy and choose **Import and start**. LLimit starts tracking quota
-and starts the tray at login unless you clear the tray option. Open LLimit
-anytime to see your quota, including on GNOME without a tray extension.
+in the background. Open LLimit anytime to see your quota.
+
+**GNOME 46–51** builds after v1.3.2 include an optional LLimit indicator.
+Choose **Show quota in the GNOME top bar** during setup or in the quota
+window. If asked, sign out and back in once. You can turn off **AppIndicator
+and KStatusNotifierItem Support** in Extensions to hide other apps’ icons.
+Other desktops can use the tray icon.
 
 ### Terminal setup
 

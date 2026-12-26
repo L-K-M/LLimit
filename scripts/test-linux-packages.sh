@@ -45,6 +45,14 @@ for format in deb rpm; do
     test -s "$usr/share/llimit/tray/llimit_desktop.py"
     desktop-file-validate "$usr/share/applications/ch.lkmc.LLimit.desktop" \
       "$work/$format/etc/xdg/autostart/llimit-setup.desktop"
+    if [[ -d "${SOURCE:-.}/Packages/LLimitd/tray/gnome" ]]; then
+      extension="$usr/share/gnome-shell/extensions/llimit@lkmc.ch"
+      test -s "$usr/share/llimit/tray/gnome_panel.py"
+      test -s "$extension/llimit-symbolic.svg"
+      grep -Fq '"uuid": "llimit@lkmc.ch"' "$extension/metadata.json"
+      node --input-type=module --check < "$extension/extension.js"
+      test -s "$extension/status.js"
+    fi
   fi
   for file in "$usr/share/doc/llimit/"{copyright,Third-Party-Notices.txt}; do
     grep -q 'Daniel Stenberg' "$file"
@@ -53,6 +61,14 @@ for format in deb rpm; do
     grep -q 'Rich Felker' "$file"
   done
 done
+
+if [[ -d "${SOURCE:-.}/Packages/LLimitd/tray/gnome" ]]; then
+  gjs -m "${SOURCE:-.}/Packages/LLimitd/tray/tests/gnome-status.js"
+  if rpm -qp --requires "$rpm" | grep -F 'libappindicator'; then
+    echo 'GNOME must work without libappindicator' >&2
+    exit 1
+  fi
+fi
 
 if [[ -f "${SOURCE:-.}/Packages/LLimitd/tray/llimit_desktop.py" ]]; then
   timeout 90 dbus-run-session -- xvfb-run -a /usr/bin/python3 -I scripts/test-llimit-desktop.py "$work/rpm"

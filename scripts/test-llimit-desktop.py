@@ -148,6 +148,44 @@ class DesktopTests(unittest.TestCase):
         self.manager.assert_any_call("enable", "llimit-tray.service")
         self.assertNotIn("llimit.service", str(self.manager.call_args_list))
 
+    @unittest.skipUnless(hasattr(desktop, "gnome_panel"), "Package predates the GNOME indicator")
+    def test_gnome_opt_in_never_starts_the_tray(self):
+        os.environ["XDG_CURRENT_DESKTOP"] = "GNOME"
+        panel = desktop.gnome_panel
+        with patch.object(panel, "enable", return_value=panel.Panel.PENDING) as enable:
+            window = self.window()
+            self.assertFalse(window.tray.get_active())
+            self.assertIn("GNOME", window.tray.get_label())
+            window.checks[0].set_active(True)
+            window.tray.set_active(True)
+            enable.assert_not_called()
+            window.apply.clicked()
+            self.wait_for(lambda: not window.busy and not window.reading)
+            enable.assert_called_once_with(self.settings.parent)
+            self.assertIn("Sign out", window.panel.get_children()[0].get_text())
+            self.manager.assert_any_call("enable", "--now", "llimit.service")
+            self.assertNotIn("llimit-tray.service", str(self.manager.call_args_list))
+
+    @unittest.skipUnless(hasattr(desktop, "gnome_panel"), "Package predates the GNOME indicator")
+    def test_gnome_upgrade_from_quota_window(self):
+        os.environ["XDG_CURRENT_DESKTOP"] = "GNOME"
+        panel = desktop.gnome_panel
+        setup.ImportSession().save([0])
+        setup.remember_prompt(self.settings.parent)
+        original = self.settings.read_bytes()
+        with patch.object(panel, "status", return_value=panel.Panel.OFF), \
+                patch.object(panel, "enable", return_value=panel.Panel.ON) as enable:
+            window = desktop.Desktop(self.app)
+            self.addCleanup(window.destroy)
+            self.wait_for(lambda: window.panel.get_children())
+            enable.assert_not_called()
+            window.panel.get_children()[0].clicked()
+            self.wait_for(lambda: not window.busy)
+            enable.assert_called_once_with(self.settings.parent)
+            self.assertEqual(window.panel.get_children(), [])
+            self.assertEqual(original, self.settings.read_bytes())
+            self.manager.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

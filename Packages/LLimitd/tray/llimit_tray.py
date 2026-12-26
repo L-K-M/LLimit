@@ -323,6 +323,13 @@ def _run_tray(args: argparse.Namespace) -> int:
         )
         return 1
 
+    # An upgrade can leave this unit enabled for other desktop sessions.
+    # Manual tray-only installations don't ship the GNOME integration.
+    if os.path.isfile(os.path.join(os.path.dirname(__file__), "gnome_panel.py")):
+        from gnome_panel import replaces_tray
+        if replaces_tray():
+            return 0
+
     # The typelibs are Suggests, not Depends, so "gi imports but the indicator
     # is missing" is an expected state and must not surface as a traceback.
     try:

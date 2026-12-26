@@ -8,7 +8,12 @@ Requires:       ca-certificates
 %if 0%{?llimit_desktop}
 # Supply the chooser and tray on graphical Fedora systems. Keep the static
 # CLI usable on minimal servers with no desktop packages installed.
+%if 0%{?llimit_gnome}
+Requires:       ((python3-gobject and gobject-introspection and gtk3) if (gtk4 or gtk3 or xdg-desktop-portal or plasma-workspace))
+Recommends:     (libappindicator-gtk3 if (plasma-workspace or cinnamon or xfce4-panel or mate-panel))
+%else
 Requires:       ((python3-gobject and gobject-introspection and libappindicator-gtk3) if (gtk3 or gtk4 or xdg-desktop-portal or plasma-workspace))
+%endif
 %endif
 Suggests:       python3-gobject
 Suggests:       gobject-introspection
@@ -30,6 +35,9 @@ cp -a "%{_topdir}/../payload/etc" "%{buildroot}/"
 %endif
 
 %files
+%if 0%{?llimit_gnome}
+/usr/share/gnome-shell/extensions/llimit@lkmc.ch
+%endif
 %if 0%{?llimit_desktop}
 /usr/bin/llimit-desktop
 /usr/share/applications/ch.lkmc.LLimit.desktop

@@ -100,3 +100,12 @@ def start_tracking(tray: bool) -> None:
                 raise TrayError(message)
         except (OSError, subprocess.TimeoutExpired) as error:
             raise TrayError(message) from error
+
+
+def stop_running_tray() -> None:
+    # Stop a pre-upgrade process without changing startup on other desktops.
+    try:
+        if _systemctl("is-active", "llimit-tray.service") and not _systemctl("stop", "llimit-tray.service"):
+            raise SetupError("The indicator is on. Sign out and back in to close the old LLimit tray icon.")
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise SetupError("The indicator is on. Couldn’t check the old LLimit tray icon.") from error

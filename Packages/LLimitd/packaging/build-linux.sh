@@ -103,6 +103,7 @@ chmod 0755 "$STAGE/usr/bin/llimit-tray"
 # Manual release jobs can also package tags predating the desktop importer.
 # Setup belongs to the graphical user session, never an installer scriptlet.
 DESKTOP=0
+GNOME=0
 DEB_TRAY="Recommends: ca-certificates
 Suggests: python3-gi, gir1.2-ayatanaappindicator3-0.1"
 if [[ -f "$ROOT/tray/llimit_desktop.py" ]]; then
@@ -117,6 +118,13 @@ if [[ -f "$ROOT/tray/llimit_desktop.py" ]]; then
 exec /usr/bin/python3 -Es /usr/share/llimit/tray/llimit_desktop.py "$@"
 WRAPPER
   chmod 0755 "$STAGE/usr/bin/llimit-desktop"
+  if [[ -d "$ROOT/tray/gnome" ]]; then
+    GNOME=1
+    DEB_TRAY="Recommends: ca-certificates, python3-gi, gir1.2-gtk-3.0, gir1.2-ayatanaappindicator3-0.1 | gnome-shell"
+    install -m 0644 "$ROOT/tray/gnome_panel.py" "$STAGE/usr/share/llimit/tray/"
+    install -Dm0644 -t "$STAGE/usr/share/gnome-shell/extensions/llimit@lkmc.ch" \
+      "$ROOT"/tray/gnome/{extension.js,status.js,metadata.json,llimit-symbolic.svg}
+  fi
 fi
 
 # Bar examples and docs.
@@ -168,7 +176,7 @@ if [[ "$FORMAT" != deb ]]; then
   # RPM reserves '-' for Release. '~' sorts prereleases before the final version.
   RPM_VERSION="${VERSION/-/\~}"
   rpmbuild -bb --define "_topdir $WORK/rpmbuild" --define "llimit_version $RPM_VERSION" \
-    --define "llimit_desktop $DESKTOP" "$ROOT/packaging/llimit.spec"
+    --define "llimit_desktop $DESKTOP" --define "llimit_gnome $GNOME" "$ROOT/packaging/llimit.spec"
   RPM="llimit-$RPM_VERSION-1.$ARCH.rpm"
   install -m 0644 "$WORK/rpmbuild/RPMS/$ARCH/$RPM" "$OUT_DIR/$RPM"
   echo "Built $OUT_DIR/$RPM"

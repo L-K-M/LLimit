@@ -721,9 +721,10 @@ implementation means hand-marshalling both — roughly 1,000 lines that CI canno
 meaningfully exercise. PyGObject wraps them already, and the tray needs nothing
 from QuotaCore but the JSON the CLI already emits.
 
-The desktop window and tray use GTK. Fedora installs the bindings on systems
-with GTK, Plasma Workspace or a desktop portal. Debian and Ubuntu install them
-as recommended packages. Headless Debian installations can use
+The desktop window and traditional tray use GTK. Fedora installs the desktop
+bindings on systems with GTK, Plasma Workspace or a desktop portal. The tray
+library is recommended for Plasma, Cinnamon, XFCE and MATE. Debian and Ubuntu
+use recommended packages. Headless Debian installations can use
 `--no-install-recommends`. If you skipped the desktop dependencies, install them
 for your distribution.
 
@@ -737,10 +738,28 @@ sudo apt install python3-gi gir1.2-ayatanaappindicator3-0.1
 
 ### Desktop support
 
-GNOME shows no tray icons without the AppIndicator extension; KDE, Cinnamon,
-XFCE, MATE and most wlroots bars (waybar's `tray` module) show them natively.
-The quota window works without a tray. On GNOME you can also enable
-[AppIndicator support](https://extensions.gnome.org/extension/615/appindicator-support/).
+KDE, Cinnamon, XFCE, MATE and most wlroots bars (Waybar's `tray` module)
+support the traditional tray. The quota window works independently.
+
+### GNOME top bar
+
+Packages built after v1.3.2 include a native extension for GNOME Shell 46–51.
+Open **LLimit** and choose **Show quota in the GNOME top bar** during setup
+or in the quota window. If GNOME hasn't discovered the extension yet, sign
+out and back in once. LLimit retries your request at that login. You can
+also turn **LLimit** on or off in the GNOME Extensions app.
+
+The top bar shows the lowest remaining quota percentage when available.
+Open it to see each account's limits and reset times, refresh quota, or
+open **Accounts**. The indicator reads `llimit status --json` once a minute
+and on opening. **Refresh now** runs the one-shot user service.
+
+The LLimit extension shows only LLimit. To hide other apps' tray icons,
+turn off **AppIndicator and KStatusNotifierItem Support** in Extensions.
+On Fedora you can also run
+`gnome-extensions disable appindicatorsupport@rgcjonas.gmail.com`.
+This leaves quota tracking and other extensions alone. The separate
+`libappindicator-gtk3` library can remain installed.
 
 ## Install a Linux package
 
@@ -784,7 +803,8 @@ for the same provider is added separately. If no logins appear, sign in to a
 supported local tool and choose **Scan again**.
 
 Tracking starts immediately and at login for your user. Existing timer schedules
-are preserved. Clear **Show the tray icon at login** to skip starting the tray.
+are preserved. On GNOME the [top bar indicator](#gnome-top-bar) is opt-in.
+On other desktops, clear **Show the tray icon at login** to skip the tray.
 Open **LLimit** to check quota, or choose **Accounts** to add another login.
 
 ### Headless setup

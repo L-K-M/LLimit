@@ -10,8 +10,9 @@ import threading
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import GLib, Gtk, Pango
+from gi.repository import Gio, GLib, Gtk, Pango
 
+import gnome_panel
 from desktop_setup import (CLI, ImportSession, SetupError, TrayError, config_dir, remember_prompt,
                            should_prompt, start_tracking)
 from llimit_tray import format_metric, read_status
@@ -41,7 +42,7 @@ def button(text, callback, *, primary=False):
 
 
 class Desktop(Gtk.ApplicationWindow):
-    def __init__(self, app):
+    def __init__(self, app, *, accounts=False):
         super().__init__(application=app, title="LLimit", icon_name=APP_ID)
         self.set_default_size(510, 530)
         self.set_titlebar(Gtk.HeaderBar(title="LLimit", show_close_button=True))
@@ -52,7 +53,8 @@ class Desktop(Gtk.ApplicationWindow):
         self.page = 0
         self.poll = None
         self.folder = config_dir()
-        if (self.folder / "quota-settings.json").exists() and (self.folder / "desktop-seen").exists():
+        self.gnome = gnome_panel.is_gnome()
+        if not accounts and (self.folder / "quota-settings.json").exists() and (self.folder / "desktop-seen").exists():
             self.overview()
         else:
             self.scan()
@@ -177,15 +179,22 @@ class Desktop(Gtk.ApplicationWindow):
             self.show_all()
             return
         self.body.add(label("Tracking will start now and at each login."))
-        self.tray = Gtk.CheckButton.new_with_mnemonic("Show the _tray icon at login")
-        self.tray.set_active(True)
-        self.body.add(self.tray)
+        # Returning GNOME users can enable the indicator from the overview.
+        # Editing accounts should not change their existing panel preference.
+        self.tray = None
+        if not self.gnome or not (active and (self.folder / "desktop-seen").exists()):
+            option = "Show quota in the GNOME _top bar" if self.gnome else "Show the _tray icon at login"
+            self.tray = Gtk.CheckButton.new_with_mnemonic(option)
+            self.tray.set_active(not self.gnome)
+            self.body.add(self.tray)
+            if self.gnome:
+                self.body.add(label("This enables the included LLimit extension. It shows only your quota."))
         self.apply = button("_Start tracking", self.confirm, primary=True)
         self.footer.pack_end(self.apply, False, False, 0)
         self.footer.reorder_child(self.apply, 0)
         self.update_button()
         self.show_all()
-        first = next((check for check in self.checks if check.get_sensitive()), self.tray)
+        first = next((check for check in self.checks if check.get_sensitive()), self.tray or self.apply)
         first.grab_focus()
 
     def update_button(self):
@@ -196,7 +205,7 @@ class Desktop(Gtk.ApplicationWindow):
     def confirm(self):
         indices = [index for index, check in enumerate(self.checks) if check.get_active()]
         session, self.session = self.session, None
-        self.want_tray = self.tray.get_active()
+        self.want_tray = self.tray is not None and self.tray.get_active()
         self.busy = True
         self.layout("Setting up LLimit", "Saving your selection…")
         self.show_all()
@@ -215,7 +224,7 @@ class Desktop(Gtk.ApplicationWindow):
         self.busy = True
         self.layout("Starting quota tracking", "Setting up background updates for your desktop…")
         self.show_all()
-        self.work(lambda: start_tracking(self.want_tray), self.started)
+        self.work(lambda: start_tracking(self.want_tray and not self.gnome), self.started)
 
     def started(self, _, error):
         self.busy = False
@@ -240,16 +249,53 @@ class Desktop(Gtk.ApplicationWindow):
         self.layout("Remaining quota", "Quota tracking is on." if started else "Reading quota…")
         self.footer.pack_start(button("_Accounts…", self.scan), False, False, 0)
         self.footer.pack_end(button("_Close", self.close), False, False, 0)
-        if "GNOME" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper() and (not started or self.want_tray):
-            self.body.add(label("GNOME needs the AppIndicator extension to show tray icons.", dim=True))
-            self.body.add(Gtk.LinkButton.new_with_label(
-                "https://extensions.gnome.org/extension/615/appindicator-support/", "AppIndicator for GNOME"))
+        if self.gnome:
+            self.panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            self.body.add(self.panel)
+            self.body.reorder_child(self.panel, 2)
+            self.check_panel(enable=started and self.want_tray)
         self.show_all()
         self.just_started = started
         self.last_accounts = None
         self.reading = False
         self.refresh()
         self.poll = GLib.timeout_add_seconds(10, self.refresh)
+
+    def check_panel(self, enable=False):
+        self.busy = enable
+        self.footer.set_sensitive(not enable)
+        for child in self.panel.get_children():
+            child.destroy()
+        if enable:
+            self.panel.add(label("Turning on the LLimit indicator…"))
+            self.panel.show_all()
+        operation = gnome_panel.enable if enable else gnome_panel.status
+        self.work(lambda: operation(self.folder), self.panel_ready)
+
+    def panel_ready(self, state, error):
+        self.busy = False
+        self.footer.set_sensitive(True)
+        for child in self.panel.get_children():
+            child.destroy()
+        if state == gnome_panel.Panel.ON:
+            return
+        if state == gnome_panel.Panel.PENDING:
+            self.panel.add(label("Sign out and back in to show LLimit in the GNOME top bar."))
+            self.panel.add(button("_Cancel top bar setup", self.cancel_panel))
+        else:
+            if error:
+                self.panel.add(label(str(error)))
+            self.panel.add(button("Show quota in the GNOME _top bar", lambda: self.check_panel(enable=True)))
+        self.panel.show_all()
+
+    def cancel_panel(self):
+        try:
+            gnome_panel.cancel(self.folder)
+        except OSError:
+            self.panel.add(label("Couldn’t cancel top bar setup. Check access to your settings."))
+            self.panel.show_all()
+            return
+        self.check_panel()
 
     def refresh(self):
         if not self.reading:
@@ -301,12 +347,35 @@ class Desktop(Gtk.ApplicationWindow):
         self.content.show_all()
 
 
+def activate(app, command):
+    accounts = "--accounts" in command.get_arguments()
+    window = app.get_active_window()
+    if not window:
+        window = Desktop(app, accounts=accounts)
+    elif accounts and not window.busy and not window.session:
+        window.scan()
+    window.present()
+    return 0
+
+
 def main():
-    if os.geteuid() == 0 or ("--autostart" in sys.argv and not should_prompt(config_dir())):
+    if os.geteuid() == 0:
         return 0
-    app = Gtk.Application(application_id=APP_ID)
-    app.connect("activate", lambda app: (app.get_active_window() or Desktop(app)).present())
-    return app.run([sys.argv[0]])
+    if "--autostart" in sys.argv:
+        folder = config_dir()
+        if gnome_panel.is_gnome() and (folder / gnome_panel.PENDING).exists():
+            try:
+                gnome_panel.enable(folder, retry=True)
+            except (SetupError, OSError):
+                # Open the window so the user can retry after a failed login.
+                pass
+            else:
+                return 0
+        elif not should_prompt(folder):
+            return 0
+    app = Gtk.Application(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+    app.connect("command-line", activate)
+    return app.run(sys.argv)
 
 
 if __name__ == "__main__":
