@@ -90,7 +90,7 @@ jobs:
         working-directory: ${{ env.SOURCE || '.' }}
         run: Packages/LLimitd/packaging/build-linux.sh both "$VERSION" "" "$GITHUB_WORKSPACE/dist"
 
-      - name: Check packages and install on Fedora
+      - name: Check packages and install on Fedora and openSUSE
         run: scripts/test-linux-packages.sh dist "$VERSION"
 
       - name: Save test RPM without publishing a release

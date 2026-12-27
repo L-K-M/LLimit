@@ -63,7 +63,8 @@ an **ad-hoc** build.
 
 The shared `linux-packages.yml` workflow also builds static RPM and Debian
 packages on native x86-64 and ARM64 runners. CI tests the same builds, including
-a DNF install on Fedora. Both architectures must pass before Linux assets upload.
+an RPM install on Fedora and openSUSE. Both architectures must pass before Linux
+assets upload.
 
 To add missing Linux packages to a published release, run **Release** from
 `main` with its existing tag. For example, run the following for v1.3.1.

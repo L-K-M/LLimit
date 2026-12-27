@@ -721,9 +721,9 @@ implementation means hand-marshalling both — roughly 1,000 lines that CI canno
 meaningfully exercise. PyGObject wraps them already, and the tray needs nothing
 from QuotaCore but the JSON the CLI already emits.
 
-The desktop window and traditional tray use GTK. Fedora installs the desktop
-bindings on systems with GTK, Plasma Workspace or a desktop portal. The tray
-library is recommended for Plasma, Cinnamon, XFCE and MATE. Debian and Ubuntu
+The desktop window and traditional tray use GTK. Fedora and openSUSE install the
+desktop bindings on systems with GTK, Plasma Workspace or a desktop portal. The
+tray library is recommended for Plasma, Cinnamon, XFCE and MATE. Debian and Ubuntu
 use recommended packages. Headless Debian installations can use
 `--no-install-recommends`. If you skipped the desktop dependencies, install them
 for your distribution.
@@ -731,6 +731,9 @@ for your distribution.
 ```bash
 # Fedora
 sudo dnf install python3-gobject gobject-introspection libappindicator-gtk3
+
+# openSUSE
+sudo zypper install python3-gobject typelib-1_0-Gtk-3_0 typelib-1_0-AyatanaAppIndicator3-0_1
 
 # Debian or Ubuntu
 sudo apt install python3-gi gir1.2-ayatanaappindicator3-0.1
@@ -766,7 +769,7 @@ This leaves quota tracking and other extensions alone. The separate
 Download the file matching `uname -m` from [Releases](https://github.com/L-K-M/LLimit/releases/latest).
 No Swift toolchain is required.
 
-| Architecture | Fedora | Debian or Ubuntu |
+| Architecture | Fedora or openSUSE | Debian or Ubuntu |
 | --- | --- | --- |
 | `x86_64` | `llimit-<version>-1.x86_64.rpm` | `llimit_<version>_amd64.deb` |
 | `aarch64` | `llimit-<version>-1.aarch64.rpm` | `llimit_<version>_arm64.deb` |
@@ -777,6 +780,9 @@ also use the matching command from the download directory.
 ```bash
 # Fedora
 sudo dnf install ./llimit-*."$(uname -m)".rpm
+
+# openSUSE
+sudo zypper install --allow-unsigned-rpm ./llimit-*."$(uname -m)".rpm
 
 # Debian or Ubuntu
 sudo apt install ./llimit_*_"$(dpkg --print-architecture)".deb

@@ -6,11 +6,13 @@ License:        Unlicense AND (Apache-2.0 WITH Swift-exception) AND Unicode-3.0 
 URL:            https://github.com/L-K-M/LLimit
 Requires:       ca-certificates
 %if 0%{?llimit_desktop}
-# Supply the chooser and tray on graphical Fedora systems. Keep the static
-# CLI usable on minimal servers with no desktop packages installed.
+# Supply the chooser and tray on graphical systems. Keep the static CLI
+# usable on minimal servers with no desktop packages installed. openSUSE has
+# the GTK bindings in packages of their own, and its GTK library also answers
+# to the name gtk3.
 %if 0%{?llimit_gnome}
-Requires:       ((python3-gobject and gobject-introspection and gtk3) if (gtk4 or gtk3 or xdg-desktop-portal or plasma-workspace))
-Recommends:     (libappindicator-gtk3 if (plasma-workspace or cinnamon or xfce4-panel or mate-panel))
+Requires:       ((python3-gobject and (girepository-1_0 if rpm-config-SUSE else gobject-introspection) and (typelib-1_0-Gtk-3_0 if rpm-config-SUSE else gtk3)) if (gtk4 or gtk3 or xdg-desktop-portal or plasma-workspace))
+Recommends:     ((typelib-1_0-AyatanaAppIndicator3-0_1 if rpm-config-SUSE else libappindicator-gtk3) if (plasma-workspace or plasma6-workspace or cinnamon or xfce4-panel or mate-panel))
 %else
 Requires:       ((python3-gobject and gobject-introspection and libappindicator-gtk3) if (gtk3 or gtk4 or xdg-desktop-portal or plasma-workspace))
 %endif

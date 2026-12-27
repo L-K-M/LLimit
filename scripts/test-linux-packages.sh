@@ -74,10 +74,25 @@ if [[ -f "${SOURCE:-.}/Packages/LLimitd/tray/llimit_desktop.py" ]]; then
   timeout 90 dbus-run-session -- xvfb-run -a /usr/bin/python3 -I scripts/test-llimit-desktop.py "$work/rpm"
 fi
 
-docker run --rm -i --network none -e VERSION="$version" fedora:44 bash -ec '
-  cat > /tmp/llimit.rpm
-  dnf -y --disablerepo="*" install /tmp/llimit.rpm
-  rpm -V llimit
-  [[ $(llimit --version) == "llimit $VERSION "* ]]
-  llimit paths
-' < "$rpm"
+# The distributions' own registries, because Docker Hub rate-limits shared
+# runners. zypper insists on a repository, so openSUSE installs with rpm, which
+# checks the dependencies just the same.
+for image in quay.io/fedora/fedora:45 registry.opensuse.org/opensuse/tumbleweed; do
+  echo "== $image"
+  for attempt in 1 2 3; do
+    docker pull --quiet "$image" && break
+    ((attempt < 3)) || exit 1
+    sleep $((attempt * 15))
+  done
+  docker run --rm -i --network none -e VERSION="$version" "$image" bash -ec '
+    cat > /tmp/llimit.rpm
+    if command -v dnf >/dev/null; then
+      dnf -y --disablerepo="*" install /tmp/llimit.rpm
+    else
+      rpm -i /tmp/llimit.rpm
+    fi
+    rpm -V llimit
+    [[ $(llimit --version) == "llimit $VERSION "* ]]
+    llimit paths
+  ' < "$rpm"
+done
