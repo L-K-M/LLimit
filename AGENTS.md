@@ -196,15 +196,21 @@ Linux:
   scoped to the account and session. Never infer a reset or issue inference or
   billing changes. Personal cache reporting uses `GET /api/ai/v1/usage/summary`
   with `Scope=self`, `ClientType=api` and seven UTC calendar dates.
-  On macOS, use an isolated nonpersistent WebKit session. Retain only one
-  Secure HttpOnly `AUTH-<UID>` cookie scoped to lumo.proton.me and the API, with
-  expiry. Validate the balance before saving browser or manual credentials.
+  On macOS, use an isolated nonpersistent WebKit session. Lumo creates a
+  guest AUTH cookie before sign-in. Match the visible `/u/<localID>` route
+  to the UID in Proton's `ps-<localID>` entry. Without a route require a
+  single signed-in session. Only the UID leaves page storage. Retain the
+  matching Secure HttpOnly `AUTH-<UID>` cookie scoped to lumo.proton.me and
+  the API, with expiry. Never try other accounts' cookies. Validate the
+  balance before saving browser or manual credentials.
   File import accepts production Lumo Code `account.json` with `store=file`
   and `credentials.json` from `~/.lumo` or absolute `LUMO_HOME`. Copy only
   session UID, access token and platform client ID. Never import encryption
   keys, refresh grants, model API keys, general Proton cookies or Keychain data.
   Refuse redirects, shared cookies and caches. Reconnect or reimport on expiry.
   Sources checked 2026-12-15 include the [API reference](https://developer.proton.me/lumo-api/reference),
+  [local account routing](https://github.com/ProtonMail/WebClients/blob/main/packages/shared/lib/authentication/pathnameHelper.ts),
+  [session storage](https://github.com/ProtonMail/WebClients/blob/main/packages/shared/lib/authentication/persistedSessionStorage.ts),
   [dashboard credit schema](https://github.com/ProtonMail/WebClients/blob/main/packages/payments/core/api/lumoCredit.ts),
   [balance logic](https://github.com/ProtonMail/WebClients/blob/main/applications/lumo/src/app/features/api-keys/useLumoCredits.ts),
   [usage schema](https://github.com/ProtonMail/WebClients/blob/main/applications/lumo/src/app/remote/usage.ts),

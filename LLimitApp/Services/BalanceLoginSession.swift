@@ -27,13 +27,6 @@ final class BalanceLoginSession: NSObject, ObservableObject, Identifiable, WKNav
         return subframe ? LongcatSignInPolicy.allowsSubframeNavigation(to: url) : LongcatSignInPolicy.allowsNavigation(to: url)
       }
     }
-
-    func capture(_ cookies: [HTTPCookie]) throws -> Login {
-      switch self {
-      case .longcat: return .longcat(try LongcatBrowserSession(cookies: cookies))
-      case .lumo: return .lumo(try LumoSession(cookies: cookies))
-      }
-    }
   }
 
   enum Login {
@@ -84,7 +77,18 @@ final class BalanceLoginSession: NSObject, ObservableObject, Identifiable, WKNav
         }
         try Task.checkCancellation()
         guard !cancelled else { throw CancellationError() }
-        let session = try service.capture(cookies)
+        let session: Login
+        switch service {
+        case .longcat:
+          session = .longcat(try LongcatBrowserSession(cookies: cookies))
+        case .lumo:
+          let uid = try await activeLumoUID()
+          try Task.checkCancellation()
+          guard webView.url == url else {
+            throw ProviderClientError(kind: .auth, message: "Lumo changed pages. Try Connect Account again.")
+          }
+          session = .lumo(try LumoSession(cookies: cookies, activeUID: uid))
+        }
         try await onConnect(id, session)
       } catch is CancellationError {
       } catch let error as ProviderClientError {
@@ -94,6 +98,32 @@ final class BalanceLoginSession: NSObject, ObservableObject, Identifiable, WKNav
       }
       isConnecting = false
     }
+  }
+
+  /// Lumo can keep a guest AUTH cookie alongside the signed-in account.
+  /// Only the visible session's UID leaves the isolated Lumo page.
+  private func activeLumoUID() async throws -> String {
+    let script = #"""
+      if (location.origin !== "https://lumo.proton.me" || /^\/guest(\/|$)/.test(location.pathname)) return null;
+      const route = location.pathname.match(/^\/u\/([0-9]+)(\/|$)/);
+      let key;
+      if (route) {
+        key = "ps-" + route[1];
+      } else {
+        if (/^\/u(\/|$)/.test(location.pathname)) return null;
+        const sessions = Object.keys(localStorage).filter(k => /^ps-[0-9]+$/.test(k));
+        if (sessions.length !== 1) return null;
+        key = sessions[0];
+      }
+      const uid = JSON.parse(localStorage.getItem(key))?.UID;
+      return typeof uid === "string" && /^[a-zA-Z0-9_-]{1,256}$/.test(uid) ? uid : null;
+      """#
+    let value = try? await webView.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .defaultClient)
+    guard let uid = value as? String else {
+      throw ProviderClientError(kind: .auth,
+        message: "Couldn’t identify the signed-in Lumo account. Finish signing in, open API, then choose Connect Account.")
+    }
+    return uid
   }
 
   func cancel() {
