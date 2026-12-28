@@ -7,7 +7,7 @@
 
 - **macOS** — a menu-bar app + desktop widgets.
 - **Linux** — a desktop account chooser, quota window, tray icon and headless CLI with status-bar modules
-  (waybar, polybar, eww) and Fedora, Debian and Ubuntu packages.
+  (waybar, polybar, eww) and Fedora, openSUSE, Debian and Ubuntu packages.
 
 **Latest release:** v<!-- version -->1.3.2<!-- /version --> · [Download](https://github.com/L-K-M/LLimit/releases/latest)
 (macOS `.dmg`/`.zip` and Linux `.rpm`/`.deb` for x86-64 and ARM64)
@@ -30,7 +30,8 @@ token. You can always add accounts manually too.
 ## Linux quickstart
 
 Download one package from the [latest release](https://github.com/L-K-M/LLimit/releases/latest).
-Choose the Fedora RPM or Debian/Ubuntu package for your processor.
+Choose the RPM for Fedora or openSUSE or the Debian/Ubuntu package for your
+processor.
 Open it with your software installer and approve the installation.
 
 **Desktop setup** is available in builds after v1.3.1. Open **LLimit** from
@@ -52,6 +53,9 @@ with the command for your distribution.
 ```bash
 # Fedora
 sudo dnf install ./llimit-*."$(uname -m)".rpm
+
+# openSUSE
+sudo zypper install --allow-unsigned-rpm ./llimit-*."$(uname -m)".rpm
 
 # Debian or Ubuntu
 sudo apt install ./llimit_*_"$(dpkg --print-architecture)".deb
@@ -564,7 +568,7 @@ To inspect a harness recording, choose **Settings → General → Harness cache 
 
 **Linux**
 
-- Fedora (`.rpm`) or Debian/Ubuntu (`.deb`) on x86-64 or ARM64
+- Fedora or openSUSE (`.rpm`) or Debian/Ubuntu (`.deb`) on x86-64 or ARM64
 - `systemd --user` for the daemon units and a bar that can run a command on an interval
 - Swift 6.2+ (only to build from source)
 
