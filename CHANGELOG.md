@@ -1,11 +1,14 @@
 # Changelog
 
-## Unreleased
+## 1.4.0
 
 - Show your quota in the GNOME top bar without the AppIndicator extension.
   Turn it on in LLimit's window or during setup.
 
 - Install the RPM on openSUSE too, including what the window and the tray need.
+
+- Connect a Lumo account in the app even if Lumo has kept a guest session. The
+  leftover guest session used to block it.
 
 ## 1.3.2 and earlier
 
