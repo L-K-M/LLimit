@@ -16,12 +16,12 @@ installed.
 ## Workflows
 | Workflow | Trigger | Purpose |
 | --- | --- | --- |
-| `.github/workflows/ci.yml` | PRs + pushes to `main` | Build the app (unsigned) and run the `QuotaCore` unit tests |
+| `.github/workflows/ci.yml` | PRs + pushes to `main` (without the Mac job), manual dispatch | Build the app (unsigned) and run the `QuotaCore` unit tests |
 | `.github/workflows/release.yml` | Pushing a `v*` tag or manual dispatch | Publish macOS and Linux downloads on tags or add missing Linux packages to an existing release |
 | `.github/workflows/linux-packages.yml` | Called by CI and Release | Build and test RPM and Debian packages on x86-64 and ARM64 |
 
 ## Continuous integration (`ci.yml`)
-Runs on every pull request and on every push to `main`. Steps:
+The Mac job runs when started by hand. Steps:
 
 1. **Checkout** the repository.
 2. **Select Xcode** with `maxim-lobanov/setup-xcode`, pinned to `16.2` so a
