@@ -805,6 +805,14 @@ swift test --package-path Packages/LLimitd   # Linux daemon + CLI (runs on macOS
   or static SDK bump fails there until the texts and versions are updated (see
   that directory's README). Keep the CI notice checks passing.
 
+## Mac checks on GitHub
+
+GitHub has few Mac machines, so its Mac jobs run only for releases and when
+started by hand: `gh workflow run ci.yml --ref <branch>`. On pull requests
+they are skipped. After changing code that only a Mac can build, run the build
+and the tests on a Mac before merging, or start the job by hand and wait for
+it.
+
 <!-- shared-rules:start -->
 
 ## Working practices

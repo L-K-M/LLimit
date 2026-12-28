@@ -4,6 +4,10 @@ GitHub Actions builds, tests and releases LLimit. The macOS build runs on GitHub
 requires **no secrets** — the app is built unsigned and ad-hoc signed, exactly
 like a local `xcodebuild` build with signing turned off.
 
+**Mac jobs.** GitHub has few Mac machines, so the Mac jobs run only for releases and
+when started by hand (`gh workflow run ci.yml --ref <branch>`). On pull requests and
+pushes to `main` they are skipped.
+
 The Xcode project (`LLimit.xcodeproj`) is generated from `project.yml` with
 [XcodeGen](https://github.com/yonaskolb/XcodeGen), but the generated project is
 committed, so CI builds it directly with `xcodebuild` and does not need XcodeGen
