@@ -141,6 +141,25 @@ final class QuotaEventsTests: XCTestCase {
     XCTAssertEqual(events.map(\.threshold), [20])
   }
 
+  func testResetMovingPastItsOldTimeDoesNotRepeatTheAlert() {
+    var run = Run()
+    let reset = t0.addingTimeInterval(hour)
+    XCTAssertEqual(run.step(reading(10, resetAt: reset, at: t0), now: t0).map(\.threshold), [20])
+
+    // The reset announced first has just passed, but the provider now puts the
+    // end of the same window a little later.
+    let justAfter = reset.addingTimeInterval(5)
+    let postponed = reading(9, resetAt: reset + 100, at: justAfter)
+    XCTAssertTrue(run.step(postponed, now: justAfter).isEmpty)
+
+    // Falling to the next threshold still alerts, and so does the next window.
+    let lower = justAfter.addingTimeInterval(30)
+    XCTAssertEqual(run.step(reading(4, resetAt: reset + 100, at: lower), now: lower).map(\.threshold), [5])
+    let nextWindow = reset.addingTimeInterval(160)
+    let stillLow = reading(4, resetAt: nextWindow + 5 * hour, at: nextWindow)
+    XCTAssertEqual(run.step(stillLow, now: nextWindow).map(\.threshold), [5])
+  }
+
   func testReadingOfAnEndedWindowDoesNotFire() {
     var run = Run()
     XCTAssertTrue(run.step(reading(3, resetAt: t0 - 60, at: t0), now: t0).isEmpty)
