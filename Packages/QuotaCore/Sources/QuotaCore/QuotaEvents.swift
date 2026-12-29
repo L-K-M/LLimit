@@ -395,8 +395,7 @@ public enum QuotaEvents {
     state.thresholdLatches.removeAll { latch in
       guard reading.isSame(accountID: latch.accountID, metricID: latch.metricID) else { return false }
       let recovered = reading.remaining > latch.threshold + config.hysteresis
-      let windowEnded = latch.resetAt.map { reading.usage.fetchedAt >= $0 } ?? false
-      return recovered || windowEnded
+      return recovered || hasEnded(windowResettingAt: latch.resetAt, in: reading)
     }
 
     // A reading whose window already ended describes nothing current.
@@ -454,6 +453,14 @@ public enum QuotaEvents {
     state.expiringUnusedMarks.removeAll { reading.isSame(accountID: $0.accountID, metricID: $0.metricID) }
     state.expiringUnusedMarks.append(.init(accountID: reading.usage.accountID, metricID: reading.metric.id, resetAt: resetAt))
     return reading.event(.expiringUnused, severity: .normal)
+  }
+
+  /// Whether a window that was going to reset at `resetAt` is over. A reading
+  /// that puts the reset a little later is still about the same window.
+  private static func hasEnded(windowResettingAt resetAt: Date?, in reading: Reading) -> Bool {
+    guard let resetAt, reading.usage.fetchedAt >= resetAt else { return false }
+    guard let nextResetAt = reading.metric.resetAt else { return true }
+    return !isSameWindow(resetAt, nextResetAt)
   }
 
   private static func isSameWindow(_ lhs: Date, _ rhs: Date) -> Bool {
